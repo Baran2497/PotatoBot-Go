@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src https: data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'">
+<title>PotatoBot Music</title>
+<style>
+  :root {
+    --bg: #f4f5f7; --card: #ffffff; --text: #16181c; --muted: #646a73; --line: #e2e4e8;
+    --accent: #118fff; --accent-text: #ffffff; --danger: #e5484d; --track: #e2e4e8; --shadow: 0 1px 3px rgba(0,0,0,.06);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #111214; --card: #1b1d21; --text: #eceef1; --muted: #9aa0a9; --line: #2b2e34; --track: #2f333a; --shadow: none; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 20px 16px 48px; }
+  header { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; }
+  header img, .gicon-ph { width: 44px; height: 44px; border-radius: 12px; background: var(--track); object-fit: cover; flex: none; }
+  .gicon-ph { display: grid; place-items: center; font-size: 24px; }
+  header > div { min-width: 0; }
+  header h1 { font-size: 19px; margin: 0; }
+  header p { margin: 0; color: var(--muted); font-size: 13px; }
+  .card { min-width: 0; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-bottom: 14px; box-shadow: var(--shadow); }
+  .card h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 12px; font-weight: 600; }
+  .now { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 14px; align-items: center; }
+  .now > * { min-width: 0; }
+  .now img, .thumb-empty { width: 96px; height: 96px; border-radius: 10px; object-fit: cover; background: var(--track); display: grid; place-items: center; font-size: 34px; }
+  .title { font-weight: 650; font-size: 16px; overflow-wrap: anywhere; color: var(--text); text-decoration: none; }
+  .title:hover { text-decoration: underline; }
+  .sub { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+  .bar { height: 6px; background: var(--track); border-radius: 3px; margin: 10px 0 4px; overflow: hidden; }
+  .bar div { height: 100%; width: 0; background: var(--accent); transition: width .9s linear; }
+  .times { display: flex; justify-content: space-between; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; align-items: center; }
+  button { font: inherit; border: 1px solid var(--line); background: var(--card); color: var(--text); padding: 8px 14px; border-radius: 10px; cursor: pointer; min-height: 40px; }
+  button:hover:not(:disabled) { border-color: var(--accent); }
+  button:disabled { opacity: .45; cursor: default; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); font-weight: 600; }
+  button.icon { padding: 8px 12px; min-width: 44px; }
+  button.danger:hover:not(:disabled) { border-color: var(--danger); color: var(--danger); }
+  .vol { display: flex; align-items: center; gap: 8px; margin-left: auto; color: var(--muted); font-size: 13px; }
+  .vol input { width: 120px; accent-color: var(--accent); }
+  .row { display: flex; gap: 8px; }
+  .row input[type=text] { flex: 1; min-width: 0; }
+  input[type=text], select { font: inherit; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--text); min-height: 40px; }
+  select { width: 100%; margin-top: 10px; }
+  .hint { color: var(--muted); font-size: 12px; margin-top: 8px; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li.track { display: grid; grid-template-columns: 28px 48px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
+  li.track:first-child { border-top: 0; }
+  li.track img, li.track .ph { width: 48px; height: 48px; border-radius: 6px; object-fit: cover; background: var(--track); }
+  .num { color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; font-size: 13px; }
+  .t { min-width: 0; }
+  .t .title { font-size: 14px; font-weight: 600; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .empty { color: var(--muted); text-align: center; padding: 18px 0; }
+  .toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--text); color: var(--bg); padding: 10px 16px; border-radius: 10px; max-width: calc(100% - 32px); font-size: 14px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  .toast.show { opacity: 1; }
+  .toast.err { background: var(--danger); color: #fff; }
+  .login { text-align: center; padding: 60px 16px; }
+  @media (max-width: 520px) {
+    .now { grid-template-columns: 72px minmax(0, 1fr); }
+    .row { flex-wrap: wrap; }
+    .row input[type=text] { flex-basis: 100%; }
+    .row button { flex: 1; }
+    .now img, .thumb-empty { width: 72px; height: 72px; }
+    .vol { margin-left: 0; width: 100%; }
+    .vol input { flex: 1; }
+    li.track { grid-template-columns: 22px 40px minmax(0, 1fr) auto; }
+    li.track img, li.track .ph { width: 40px; height: 40px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap" id="app" hidden>
+  <header>
+    <img id="gicon" alt="" hidden><div class="gicon-ph" id="giconph">🥔</div>
+    <div><h1 id="gname">Music</h1><p id="who"></p></div>
+  </header>
+
+  <section class="card">
+    <h2>Now playing</h2>
+    <div id="nowbox"></div>
+    <div class="controls">
+      <button class="icon" id="pp" title="Pause / resume" aria-label="Pause or resume">⏯️</button>
+      <button class="icon" data-act="skip" title="Skip" aria-label="Skip">⏭️</button>
+      <button class="icon" data-act="shuffle" title="Shuffle" aria-label="Shuffle">🔀</button>
+      <button class="icon danger" data-act="stop" title="Stop and clear queue" aria-label="Stop">⏹️</button>
+      <button class="danger" data-act="leave" title="Leave the voice channel">Leave</button>
+      <label class="vol" title="100% sends the original audio untouched (best quality). For quieter music, lower the bot's User Volume in Discord instead.">🔊 <input type="range" id="vol" min="0" max="200" step="5" aria-label="Volume"><span id="volv"></span></label>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Add music</h2>
+    <form class="row" id="addform">
+      <input type="text" id="q" placeholder="Song name, or a YouTube / SoundCloud / Spotify link" autocomplete="off" maxlength="500">
+      <button class="primary" type="submit">Play</button>
+      <button type="button" id="searchbtn">Search</button>
+    </form>
+    <select id="vc" aria-label="Voice channel"></select>
+    <div class="hint" id="vchint"></div>
+    <ul id="results"></ul>
+  </section>
+
+  <section class="card">
+    <h2 id="qhead">Up next</h2>
+    <ul id="queue"></ul>
+  </section>
+</div>
+
+<div class="login" id="login" hidden>
+  <h1>🥔 PotatoBot Music</h1>
+  <p id="loginmsg">Open this page with the link from the <b>/panel</b> command in Discord.</p>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(() => {
+  // ---- login token: comes in the link as #t=..., kept only for this tab ----
+  const hash = new URLSearchParams(location.hash.slice(1));
+  if (hash.get("t")) {
+    try { sessionStorage.setItem("t", hash.get("t")); } catch (e) {}
+    window.__t = hash.get("t");
+    history.replaceState(null, "", location.pathname);
+  }
+  let token = window.__t;
+  try { token = token || sessionStorage.getItem("t"); } catch (e) {}
+
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const safeUrl = (u) => (typeof u === "string" && /^https?:\/\//.test(u)) ? u : null;
+  const fmt = (s) => { if (s == null) return "live"; s = Math.floor(s); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = String(s % 60).padStart(2, "0"); return h ? `${h}:${String(m).padStart(2, "0")}:${x}` : `${m}:${x}`; };
+
+  function showLogin(msg) { $("app").hidden = true; $("login").hidden = false; if (msg) $("loginmsg").textContent = msg; }
+  if (!token) { showLogin(); return; }
+
+  let toastTimer;
+  function toast(msg, err) {
+    const t = $("toast");
+    t.textContent = String(msg).replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/\*\*/g, "").replace(/<#\d+>/g, "the voice channel");
+    t.className = "toast show" + (err ? " err" : "");
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => t.className = "toast", 3500);
+  }
+
+  async function api(path, body) {
+    const res = await fetch(path, {
+      method: body ? "POST" : "GET",
+      headers: Object.assign({ "Authorization": "Bearer " + token }, body ? { "Content-Type": "application/json" } : {}),
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    let data = null;
+    try { data = await res.json(); } catch (e) {}
+    if (res.status === 401) { try { sessionStorage.removeItem("t"); } catch (e) {} showLogin(data && data.message); throw new Error("auth"); }
+    if (!res.ok) throw new Error((data && data.message) || "Something went wrong.");
+    return data;
+  }
+
+  // ---- rendering ----
+  let state = null, posBase = 0, posAt = 0, chosenVc = "";
+
+  function thumb(url, cls) {
+    const u = safeUrl(url);
+    if (!u) return el("div", cls || "ph");
+    const img = el("img"); img.src = u; img.alt = ""; img.loading = "lazy"; img.referrerPolicy = "no-referrer";
+    if (cls) img.className = cls;
+    return img;
+  }
+  function titleLink(t) {
+    const href = safeUrl(t.url);
+    const a = el(href ? "a" : "span", "title", t.title);
+    if (href) { a.href = href; a.target = "_blank"; a.rel = "noopener noreferrer"; }
+    return a;
+  }
+
+  function renderNow() {
+    const box = $("nowbox"); box.replaceChildren();
+    const cur = state.player.current;
+    $("pp").disabled = !cur;
+    document.querySelectorAll("[data-act]").forEach(b => b.disabled = !cur && b.dataset.act !== "leave");
+    document.querySelector('[data-act="leave"]').disabled = !state.player.voice_channel;
+    if (!cur) { box.append(el("div", "empty", "Nothing is playing. Add a song below 👇")); return; }
+    const wrap = el("div", "now");
+    const img = safeUrl(cur.thumbnail) ? thumb(cur.thumbnail) : el("div", "thumb-empty", "🎵");
+    const info = el("div");
+    info.append(titleLink(cur));
+    const sub = [cur.artist, "requested by " + cur.requested_by].filter(Boolean).join(" • ");
+    info.append(el("div", "sub", (cur.paused ? "⏸️ Paused • " : "") + sub));
+    const bar = el("div", "bar"); const fill = el("div"); fill.id = "fill"; bar.append(fill);
+    const times = el("div", "times"); const a = el("span"); a.id = "pos"; times.append(a, el("span", null, fmt(cur.duration)));
+    info.append(bar, times);
+    wrap.append(img, info); box.append(wrap);
+    $("pp").textContent = cur.paused ? "▶️" : "⏸️";
+    tick();
+  }
+
+  function tick() {
+    const cur = state && state.player.current; if (!cur) return;
+    const pos = cur.paused ? posBase : posBase + (Date.now() - posAt) / 1000;
+    const p = $("pos"), f = $("fill");
+    if (p) p.textContent = fmt(Math.min(pos, cur.duration || pos));
+    if (f) f.style.width = cur.duration ? Math.min(100, pos / cur.duration * 100) + "%" : "100%";
+  }
+
+  function renderQueue() {
+    const ul = $("queue"); ul.replaceChildren();
+    const q = state.player.queue;
+    const total = q.reduce((s, t) => s + (t.duration || 0), 0);
+    $("qhead").textContent = q.length ? `Up next — ${q.length} song${q.length > 1 ? "s" : ""} • ${fmt(total)}` : "Up next";
+    if (!q.length) { ul.append(el("li", "empty", "The queue is empty.")); return; }
+    q.forEach((t, i) => {
+      const li = el("li", "track");
+      const txt = el("div", "t"); txt.append(titleLink(t), el("div", "sub", [t.duration ? fmt(t.duration) : null, t.requested_by].filter(Boolean).join(" • ")));
+      const rm = el("button", "icon danger", "✕"); rm.title = "Remove"; rm.setAttribute("aria-label", "Remove " + t.title);
+      rm.onclick = () => act("remove", i + 1);
+      li.append(el("span", "num", String(i + 1)), thumb(t.thumbnail), txt, rm);
+      ul.append(li);
+    });
+  }
+
+  function renderChannels() {
+    const sel = $("vc"); const prev = chosenVc || sel.value;
+    sel.replaceChildren();
+    const auto = el("option", null, state.your_channel ? "🔊 Your voice channel" : (state.player.voice_channel ? "🔊 Where the bot is now" : "Choose a voice channel…"));
+    auto.value = ""; sel.append(auto);
+    state.voice_channels.forEach(c => {
+      const o = el("option", null, `# ${c.name}${c.listeners ? ` (${c.listeners} in it)` : ""}`); o.value = c.id; sel.append(o);
+    });
+    sel.value = state.voice_channels.some(c => c.id === prev) ? prev : "";
+    const botIn = state.voice_channels.find(c => c.id === state.player.voice_channel);
+    $("vchint").textContent = botIn ? `The bot is in # ${botIn.name}.` : (state.your_channel ? "" : "Join a voice channel in Discord, or pick one here.");
+  }
+
+  function render() {
+    $("login").hidden = true; $("app").hidden = false;
+    $("gname").textContent = state.guild_name;
+    const icon = safeUrl(state.guild_icon);
+    if (icon) $("gicon").src = icon;
+    $("gicon").hidden = !icon; $("giconph").hidden = !!icon;
+    $("who").textContent = "Logged in as " + state.user_name;
+    document.title = state.guild_name + " • Music";
+    const v = $("vol"); if (document.activeElement !== v) { v.value = state.player.volume; $("volv").textContent = state.player.volume + "%" + (state.player.volume === 100 ? " ✦ lossless" : ""); }
+    renderNow(); renderQueue(); renderChannels();
+  }
+
+  async function refresh() {
+    try {
+      state = await api("/api/state");
+      const cur = state.player.current;
+      posBase = cur ? cur.position : 0; posAt = Date.now();
+      render();
+    } catch (e) { if (e.message !== "auth") console.warn(e); }
+  }
+
+  async function act(action, value) {
+    try { const r = await api("/api/action", { action, value }); toast(r.message); }
+    catch (e) { if (e.message !== "auth") toast(e.message, true); }
+    refresh();
+  }
+
+  async function play(query) {
+    query = (query || "").trim(); if (!query) { $("q").focus(); return; }
+    toast("Looking that up…");
+    try {
+      const r = await api("/api/play", { query, channel: $("vc").value || null });
+      toast(r.message); $("q").value = ""; $("results").replaceChildren();
+    } catch (e) { if (e.message !== "auth") toast(e.message, true); }
+    refresh();
+  }
+
+  // ---- events ----
+  $("addform").onsubmit = (e) => { e.preventDefault(); play($("q").value); };
+  $("searchbtn").onclick = async () => {
+    const q = $("q").value.trim(); if (!q) { $("q").focus(); return; }
+    const ul = $("results"); ul.replaceChildren(el("li", "empty", "Searching…"));
+    try {
+      const list = await api("/api/search?q=" + encodeURIComponent(q));
+      ul.replaceChildren();
+      if (!list.length) ul.append(el("li", "empty", "No results."));
+      list.forEach((t, i) => {
+        const li = el("li", "track");
+        const txt = el("div", "t"); txt.append(titleLink(t), el("div", "sub", [t.artist, t.duration ? fmt(t.duration) : null].filter(Boolean).join(" • ")));
+        const b = el("button", "primary", "Play"); b.onclick = () => play(t.url);
+        li.append(el("span", "num", String(i + 1)), thumb(t.thumbnail), txt, b);
+        ul.append(li);
+      });
+    } catch (e) { ul.replaceChildren(); if (e.message !== "auth") toast(e.message, true); }
+  };
+  $("pp").onclick = () => act(state.player.current && state.player.current.paused ? "resume" : "pause");
+  document.querySelectorAll("[data-act]").forEach(b => b.onclick = () => {
+    if (b.dataset.act === "stop" && !confirm("Stop the music and clear the queue?")) return;
+    act(b.dataset.act);
+  });
+  $("vc").onchange = (e) => { chosenVc = e.target.value; };
+  let volTimer;
+  $("vol").oninput = (e) => {
+    $("volv").textContent = e.target.value + "%" + (Number(e.target.value) === 100 ? " ✦ lossless" : "");
+    clearTimeout(volTimer); volTimer = setTimeout(() => act("volume", Number(e.target.value)), 250);
+  };
+
+  refresh();
+  setInterval(refresh, 2500);
+  setInterval(tick, 1000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
+})();
+</script>
+</body>
+</html>

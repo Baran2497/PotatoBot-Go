@@ -1,0 +1,15 @@
+{
+    "TOKEN": "YOUR_BOT_TOKEN_HERE",
+    "OWNER_ID": "YOUR_DISCORD_USER_ID_HERE",
+    "maximum_leaderboard": 50,
+    "embedcolor": "#118fff",
+    "xp_cooldown_seconds": 3,
+    "max_warnings": 3,
+    "swear_punishment": "kick",
+    "timeout_minutes": 10,
+    "music_volume": 100,
+    "panel_port": 8080,
+    "panel_bind": "127.0.0.1",
+    "panel_url": "",
+    "panel_tunnel": true
+}

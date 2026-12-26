@@ -1,0 +1,4 @@
+# Windows needs CRLF in .bat files, macOS and Linux need LF in scripts
+*.bat     -text
+*.command text eol=lf
+*.ttf     binary
