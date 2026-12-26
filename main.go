@@ -5,7 +5,9 @@ package main
 
 import (
 	"context"
+	"errors"
 	"log"
+	"net"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -145,6 +147,11 @@ func main() {
 	)
 	if err != nil {
 		log.Printf("Could not start: %v", err)
+		var netErr net.Error
+		if errors.As(err, &netErr) {
+			log.Print("Couldn't reach Discord. Check the internet connection.")
+			os.Exit(1) // not a config problem: the start script tries again
+		}
 		log.Print("Check that TOKEN in config.json is your bot's token (Developer Portal → Bot → Reset Token).")
 		os.Exit(exitConfig)
 	}
