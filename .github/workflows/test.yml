@@ -1,0 +1,49 @@
+name: Test
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: cmd
+    steps:
+      - uses: actions/checkout@v4
+      - name: install.bat
+        run: call install.bat < nul
+      - name: Tests
+        run: |
+          call scripts\windows-env.bat
+          go test -count=1 -tags nolibopusfile .
+      - name: start.bat stops with a clear message when there is no token
+        run: |
+          call start.bat < nul > out.txt 2>&1
+          type out.txt
+          findstr /c:"No bot token" out.txt
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Install (the steps from the readme)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libopus-dev pkg-config ffmpeg
+          go mod download
+          sh "$(go list -m -f '{{.Dir}}' github.com/disgoorg/godave)/scripts/libdave_install.sh" v1.1.0
+          cp config.example.json config.json
+      - name: Tests
+        run: |
+          export PKG_CONFIG_PATH="$HOME/.local/lib/pkgconfig"
+          test -z "$(gofmt -l .)"
+          go vet -tags nolibopusfile .
+          go test -race -count=1 -tags nolibopusfile .
+      - name: start.command stops with a clear message when there is no token
+        run: ./start.command 2>&1 | tee out.txt; grep "No bot token" out.txt
