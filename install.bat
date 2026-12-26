@@ -35,7 +35,7 @@ call :tool deno DenoLand.Deno
 call :tool yt-dlp yt-dlp.yt-dlp
 call :tool cloudflared Cloudflare.cloudflared
 rem YouTube changes often; newer yt-dlp keeps up
-winget upgrade --id yt-dlp.yt-dlp -e --source winget --silent --accept-package-agreements --accept-source-agreements >nul 2>&1
+winget upgrade --id yt-dlp.yt-dlp -e --source winget --silent --skip-dependencies --accept-package-agreements --accept-source-agreements >nul 2>&1
 
 echo.
 echo [2/5] C compiler and Opus (MSYS2, a big download)
@@ -109,7 +109,10 @@ exit /b 0
 
 :winget
 echo   installing %1 ...
-winget install --id %1 -e --source winget --silent --accept-package-agreements --accept-source-agreements
+rem Skip dependencies: yt-dlp's would install ffmpeg a second time, which breaks it.
+rem (An old winget doesn't know that option, so try without it if this fails.)
+winget install --id %1 -e --source winget --silent --skip-dependencies --accept-package-agreements --accept-source-agreements
+if errorlevel 1 winget install --id %1 -e --source winget --silent --accept-package-agreements --accept-source-agreements
 exit /b 0
 
 :libdave
