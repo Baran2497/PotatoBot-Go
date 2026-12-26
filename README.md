@@ -60,8 +60,7 @@ Members (timeouts), Connect, Speak.
 
 #### Windows
 
-For 64-bit Windows 10 or 11 on an Intel or AMD processor. **New, and not tested on a real PC yet**, so please
-report any problems.
+For 64-bit Windows 10 or 11 on an Intel or AMD processor.
 
 1. On [this project's GitHub page](https://github.com/Baran2497/PotatoBot-Go), press **Code → Download ZIP**.
 2. Right-click the ZIP → **Extract All**. Don't run anything from inside the ZIP.
@@ -181,6 +180,7 @@ These are all in `config.json`. Restart the bot after changing them.
 | problem | fix |
 | --- | --- |
 | "No bot token" | put your token in `config.json` |
+| "Couldn't reach Discord" | check your internet; some networks and countries block Discord, and then the bot can't connect from there either |
 | "Login failed" | reset the token, or turn on the two intents from step 1 |
 | Windows: "didn't install correctly" | restart the PC, then run `install.bat` again |
 | Windows: antivirus blocks `potatobot.exe` | it was just built on your PC, so antivirus programs don't know it; allow it if you trust the code |
@@ -200,7 +200,8 @@ Found a security problem? Please [report it privately](https://github.com/Baran2
 ## Contributing
 
 Open an issue for bugs and ideas, or send a pull request. Don't post your `config.json`, `data/` folder or
-`/panel` links there. Before a pull request, run (macOS and Linux):
+`/panel` links there. Every pull request is
+tested on Windows and Linux automatically. To run the checks yourself (macOS and Linux):
 
 ```sh
 export PKG_CONFIG_PATH="$HOME/.local/lib/pkgconfig:$(brew --prefix 2>/dev/null)/lib/pkgconfig"
