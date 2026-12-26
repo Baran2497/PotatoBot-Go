@@ -3,6 +3,8 @@
 An open source Discord bot you host yourself, written in Go. **Public beta:** it works, but expect
 rough edges. Bug reports and pull requests are welcome.
 
+Created and maintained by **Baran2497** ([GitHub](https://github.com/Baran2497)), **id9430** on Discord.
+
 - **Ranking:** XP for chatting, level-up images, rank cards and a leaderboard
 - **Music:** YouTube, SoundCloud, Spotify links and more, with a web panel to control the queue
 - **Swear & slur filter** that sees through leetspeak, spacing and lookalike letters
@@ -85,7 +87,7 @@ downloads Discord's voice library, and builds the bot.
 
 #### Linux
 
-**Not tested yet.** Install Go 1.27.5 or newer, a C compiler, `pkg-config`, the Opus development package
+Install Go 1.27.5 or newer, a C compiler, `pkg-config`, the Opus development package
 (`libopus-dev` on Debian/Ubuntu), `ffmpeg`, a recent `yt-dlp`, `deno`, `curl`, `unzip`, and optionally
 `cloudflared`. Then, in the project folder:
 
@@ -187,6 +189,14 @@ These are all in `config.json`. Restart the bot after changing them.
 | "I can't do that" on moderation commands | move the bot's role higher, and check its permissions |
 | "Music panel disabled" | another program uses that port: change `panel_port` |
 
+## Questions and requests
+
+For any questions or requests about PotatoBot, contact **`id9430`** on Discord, or
+[open an issue](https://github.com/Baran2497/PotatoBot-Go/issues). Never send anyone your bot token, not even
+when asking for help.
+
+Found a security problem? Please [report it privately](https://github.com/Baran2497/PotatoBot-Go/security/advisories/new).
+
 ## Contributing
 
 Open an issue for bugs and ideas, or send a pull request. Don't post your `config.json`, `data/` folder or
@@ -216,7 +226,9 @@ Always build with `-tags nolibopusfile`. Add `AUDIO_TEST=1` to the test command 
 | `db.go`, `config.go` | storage and settings |
 | `install.*`, `start.*`, `scripts/` | installers and launchers |
 
-## License
+## Credits and license
+
+PotatoBot is made by **Baran2497** (**id9430** on Discord).
 
 [MIT](LICENSE). The Manrope font in `assets/fonts` is under the
 [SIL Open Font License](assets/fonts/OFL.txt). Built with [disgo](https://github.com/disgoorg/disgo).

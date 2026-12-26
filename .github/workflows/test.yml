@@ -15,6 +15,13 @@ jobs:
       - uses: actions/checkout@v5
       - name: install.bat
         run: call install.bat < nul
+      - name: Show where the tools are
+        if: failure()
+        run: |
+          call scripts\windows-env.bat
+          for %%T in (go ffmpeg yt-dlp deno cloudflared gcc pkg-config) do where %%T
+          dir "%LOCALAPPDATA%\Microsoft\WinGet\Links"
+          exit /b 0
       - name: Tests
         run: |
           call scripts\windows-env.bat
