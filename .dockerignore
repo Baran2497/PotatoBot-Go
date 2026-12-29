@@ -1,0 +1,23 @@
+# Only what's needed to build the bot. Everything else stays out, also your
+# config.json and data/.
+*
+!go.mod
+!go.sum
+!*.go
+!internal
+!launcher
+!web/embed.go
+!web/dist
+# private files that got lost in one of those folders
+**/.env*
+**/config*.json
+**/data
+**/*.sqlite*
+**/*.db
+**/*.log
+**/*.pem
+**/*.key
+**/*cookies*
+**/*secret*
+**/*.test
+!config.example.json

@@ -6,13 +6,16 @@ import (
 	"unicode/utf8"
 
 	"github.com/disgoorg/disgo/discord"
+
+	"potatobot/internal/config"
+	"potatobot/internal/core"
 )
 
 var nameRe = regexp.MustCompile(`^[-_\p{Ll}\p{N}]{1,32}$`)
 
 // Discord rejects ALL commands if one breaks its rules, so check them here.
 func TestSlashDefinitionsFollowDiscordRules(t *testing.T) {
-	defs := slashDefinitions()
+	defs := newApp(core.New(&config.Config{Brand: config.Brand{Name: "x", Fact: "y"}}, nil)).SlashDefinitions()
 	if len(defs) > 100 {
 		t.Fatalf("%d commands, Discord allows 100", len(defs))
 	}

@@ -1,0 +1,13 @@
+# docker compose up -d --build        (first: docs/hosting.md)
+services:
+  bot:
+    build: .
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 20s
+    volumes:
+      - ./data:/bot/data # config.json and the database
+    ports:
+      # Only for this computer, and only with "panel_bind": "0.0.0.0" in data/config.json.
+      # Without it, open the dashboard with /panel in Discord.
+      - "127.0.0.1:8080:8080"

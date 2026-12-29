@@ -1,4 +1,2 @@
-# Windows needs CRLF in .bat files, macOS and Linux need LF in scripts
-*.bat     -text
-*.command text eol=lf
-*.ttf     binary
+# built from web/src by web/build.sh: not to be read or merged by hand
+web/dist/** -text linguist-generated

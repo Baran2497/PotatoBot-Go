@@ -11,5 +11,20 @@
     "panel_port": 8080,
     "panel_bind": "127.0.0.1",
     "panel_url": "",
-    "panel_tunnel": true
+    "panel_tunnel": true,
+    "discord_client_secret": "",
+    "features": {
+        "music": true,
+        "ranking": true,
+        "filter": true,
+        "moderation": true,
+        "dashboard": true,
+        "example": false
+    },
+    "brand": {
+        "name": "PotatoBot",
+        "emoji": "🥔",
+        "link": "https://github.com/Baran2497/PotatoBot-Go",
+        "fact": "Cam Loves Candy"
+    }
 }

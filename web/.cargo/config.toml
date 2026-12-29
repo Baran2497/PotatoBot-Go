@@ -1,0 +1,3 @@
+# makes the download a sixth smaller
+[target.wasm32-unknown-unknown]
+rustflags = ["--cfg", "erase_components"]
