@@ -36,6 +36,7 @@ type TrackInfo struct {
 	siteKey  string // identity from the site's own id (see entryKey)
 	altTitle string // the upload's name, if Title is the song's
 	partial  bool   // from a list that doesn't tell the title or artist
+	saved    bool   // from a playlist someone saved: the link wasn't checked today
 	audio    *audio // nil if it isn't known (yet)
 }
 

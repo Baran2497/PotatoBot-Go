@@ -44,7 +44,7 @@ func TestMusicPage(t *testing.T) {
 		r    api.Request
 		want string // starts with; "!" = refused
 	}{
-		{"servers", api.Request{}, `[{"id":"100000000000000001","name":"Server 1"`},
+		{"servers", api.Request{}, `[{"id":"100000000000000001","name":"Server 1","note":""`},
 		{"music", api.Request{}, `{"channel":"general","yours":false,"channels":[{"id":"300000000000000011","name":"v2","listeners":0},{"id":"300000000000000012","name":"v13","listeners":0}],"current":null,"queue":[],"volume":100,"paused":false,"position":0}`},
 		{"search", api.Request{Text: " "}, `[]`},
 		{"search", api.Request{Text: strings.Repeat("x", 201)}, `[]`},
@@ -55,7 +55,9 @@ func TestMusicPage(t *testing.T) {
 		{"play", api.Request{Text: "x", Channel: "abc"}, `!that voice channel doesn't exist`},
 		{"player", api.Request{Action: "skip"}, `!nothing is playing`},
 		{"play", api.Request{Text: "x"}, `{"text":"▶️ Playing Song","after":null}`},
+		{"servers", api.Request{}, `[{"id":"100000000000000001","name":"Server 1","note":"Song"`},
 		{"player", api.Request{Action: "pause"}, `{"text":"⏸️ Paused."`},
+		{"servers", api.Request{}, `[{"id":"100000000000000001","name":"Server 1","note":"Paused: Song"`},
 		{"player", api.Request{Action: "resume"}, `{"text":"▶️ Resumed."`},
 		{"player", api.Request{Action: "shuffle"}, `!not enough songs in the queue to shuffle`},
 		{"player", api.Request{Action: "remove", Amount: 3}, `!there's no song #3 in the queue`},

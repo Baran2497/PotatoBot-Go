@@ -4,8 +4,10 @@ package core
 // with their options shown as you type.
 //
 // Everyone:   /level /leaderboard /help /facts, /rank view, and all music commands
-// Owner only: /rank (everything except "view"), /lockdown, /mod, /filter
-//             (only the bot owner, OWNER_ID in config.json, can use these)
+// Moderators: /lockdown, /mod (except "say"), /filter warnings and clearwarnings
+//             (whoever has a role chosen with /staff, see staff.go)
+// Owner only: /staff, /mod say, /filter block and allow, /rank (except "view")
+//             (only the bot owner, OWNER_ID in config.json; they can use everything)
 
 import (
 	"errors"
@@ -36,6 +38,9 @@ func OptChannel(name, desc string) discord.ApplicationCommandOption {
 	return discord.ApplicationCommandOptionChannel{Name: name, Description: desc,
 		ChannelTypes: []discord.ChannelType{discord.ChannelTypeGuildText, discord.ChannelTypeGuildNews, discord.ChannelTypeGuildVoice}}
 }
+func OptRole(name, desc string) discord.ApplicationCommandOption {
+	return discord.ApplicationCommandOptionRole{Name: name, Description: desc, Required: true}
+}
 func Sub(name, desc string, opts ...discord.ApplicationCommandOption) discord.ApplicationCommandOption {
 	return discord.ApplicationCommandOptionSubCommand{Name: name, Description: desc, Options: opts}
 }
@@ -51,6 +56,15 @@ func OwnerCmd(name, desc string, run func(*Ctx), opts ...discord.ApplicationComm
 }
 
 const OwnerTag = " (owner only)"
+
+// ModCmd is a command that moderators can use too, but only the subcommands in
+// mods ("" = a command without any). The others stay owner only: add OwnerTag to
+// their descriptions.
+func ModCmd(name, desc string, run func(*Ctx), mods []string, opts ...discord.ApplicationCommandOption) Command {
+	c := Cmd(name, desc+" (moderators only)", run, opts...)
+	c.Owner, c.Mods = true, mods
+	return c
+}
 
 // ClearGlobalCommands removes commands registered globally by older bot
 // programs on this application. They'd show up next to ours in the "/" menu
@@ -78,8 +92,9 @@ type Ctx struct {
 	Guild    snowflake.ID
 	Channel  snowflake.ID
 	User     discord.User
-	deferred bool // shows "thinking…"
-	Answered bool // set this yourself after answering through Event, with a form for example
+	By       Actor // User, with their roles and rights at this moment
+	deferred bool  // shows "thinking…"
+	Answered bool  // set this yourself after answering through Event, with a form for example
 }
 
 func (c *Ctx) Sub() string {
@@ -200,7 +215,11 @@ func (b *Bot) HandleSlash(e *events.ApplicationCommandInteractionCreate) {
 		_ = e.CreateMessage(discord.NewMessageCreate().WithContent("Use my commands in a server.").WithEphemeral(true))
 		return
 	}
-	c := &Ctx{b: b, Event: e, Data: e.SlashCommandInteractionData(), Guild: *gid, Channel: e.Channel().ID(), User: e.User()}
+	c := &Ctx{b: b, Event: e, Data: e.SlashCommandInteractionData(), Guild: *gid, Channel: e.Channel().ID(), User: e.User(),
+		By: Actor{Owner: b.IsOwner(e.User().ID)}}
+	if m := e.Member(); m != nil {
+		c.By.Member = m.Member
+	}
 	name := c.Data.CommandName()
 	if s := c.Sub(); s != "" {
 		name += " " + s
@@ -222,7 +241,7 @@ func (b *Bot) HandleSlash(e *events.ApplicationCommandInteractionCreate) {
 	}()
 
 	run, ok := b.Commands[c.Data.CommandName()]
-	if ok && (!run.Owner || c.OwnerOnly()) {
+	if ok && c.mayRun(run) {
 		run.Run(c)
 	}
 }

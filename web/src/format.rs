@@ -47,6 +47,15 @@ pub fn safe_link(link: &str) -> Option<String> {
     is_link(link).then(|| link.to_string())
 }
 
+/// The welcome message as a new member sees it. The server's name comes last, so
+/// nothing in it is filled in.
+pub fn welcome(text: &str, server: &str, members: i64) -> String {
+    text.trim()
+        .replace("{user}", "@new member")
+        .replace("{members}", &number(members))
+        .replace("{server}", server)
+}
+
 /// How long Discord counts a text.
 pub fn length(text: &str) -> usize {
     text.encode_utf16().count()
@@ -99,6 +108,13 @@ mod tests {
         assert_eq!(count(1, "song"), "1 song");
         assert_eq!(count(2000, "song"), "2,000 songs");
         assert_eq!((needed(1), needed(4), needed(20)), (400, 500, 900));
+    }
+
+    #[test]
+    fn welcome_message() {
+        let text = " Hi {user}, {server} has {members}. {nope}\n{user} ";
+        let want = "Hi @new member, {user}'s has 1,234. {nope}\n@new member";
+        assert_eq!(welcome(text, "{user}'s", 1234), want);
     }
 
     #[test]

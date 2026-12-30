@@ -6,7 +6,7 @@ changing them. What you leave out has a default.
 | key | meaning |
 | --- | --- |
 | `TOKEN` | bot token. The `DISCORD_TOKEN` environment variable overrides it |
-| `OWNER_ID` | your Discord user ID. The owner can use every command and isn't filtered |
+| `OWNER_ID` | your Discord user ID. The owner can use every command, isn't filtered, and chooses the [moderators](using.md#moderators) |
 | `maximum_leaderboard` | how many people the leaderboard shows (at least 10) |
 | `embedcolor` | color of messages and rank cards |
 | `xp_cooldown_seconds` | minimum time between messages that earn XP |
@@ -19,7 +19,7 @@ changing them. What you leave out has a default.
 | `panel_tunnel` | `true` = a free public address for the [dashboard](dashboard.md#from-the-internet) |
 | `panel_url` | [your own address](hosting.md#your-own-address) for the dashboard, if you have one. Turns the tunnel off. The `PANEL_URL` environment variable overrides it |
 | `discord_client_secret` | for [Log in with Discord](dashboard.md#log-in-with-discord). Keep it secret |
-| `features` | switches parts on (`true`) and off (`false`): `music`, `ranking`, `filter`, `moderation`, `dashboard` (for members: `/panel`, the tunnel and their logins; yours stays) and `example` |
+| `features` | switches parts on (`true`) and off (`false`): `music`, `ranking`, `filter`, `moderation`, `welcome` (message and role for new members), `roles` (pick-your-own roles), `reminders`, `dashboard` (for members: `/panel`, the tunnel and their logins; yours stays) and `example` |
 | `brand` | `name`, `emoji`, `link` and `fact`: [make it yours](make-it-yours.md) |
 
 The bot's status in Discord is in `data/presence.json`; change it on the dashboard's **Presence** page. Ranks,

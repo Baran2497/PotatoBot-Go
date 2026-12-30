@@ -1,15 +1,16 @@
 // Package storage keeps everything the bot has to remember in one SQLite file.
 package storage
 
-// Storage: data/enmap.sqlite, with the tables points / settings / warnings / blacklist, each
-// key TEXT PRIMARY KEY, value TEXT holding JSON. (The layout comes from the bot's
-// earlier JavaScript version, so databases from it still work.)
-// Everything is also kept in memory, so reads never touch the disk.
+// Storage: data/enmap.sqlite. Every table (see Open) is key TEXT PRIMARY KEY, value
+// TEXT holding JSON. (The layout comes from the bot's earlier JavaScript version, so
+// databases from it still work.) What's read often is also kept in memory, so those
+// reads never touch the disk.
 
 import (
 	"cmp"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"os"
@@ -19,6 +20,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/disgoorg/snowflake/v2"
 	_ "modernc.org/sqlite"
 )
 
@@ -43,6 +45,39 @@ type GuildSettings struct {
 	FilterBlock        []string  `json:"filterBlock"`
 	FilterAllow        []string  `json:"filterAllow"`
 	Lockdown           *Lockdown `json:"lockdown"`
+
+	// Channels locked with /mod lock: whether @everyone's Send Messages there was
+	// "allow", "deny" or "" (neither) before.
+	Locked map[snowflake.ID]string `json:"locked"`
+
+	ModRoles   []snowflake.ID `json:"modRoles"`   // who may moderate, besides the bot's owner
+	LogChannel snowflake.ID   `json:"logChannel"` // where that's logged, 0 = nowhere
+
+	Rewards  []Reward     `json:"rewards"`  // roles for levels, lowest level first
+	Greeting *Greeting    `json:"greeting"` // nil = never chosen
+	NewRole  snowflake.ID `json:"newRole"`  // for new members, 0 = none
+	RoleMenu *RoleMenu    `json:"roleMenu"` // nil = none
+}
+
+// Reward is a role people get at a level.
+type Reward struct {
+	Level int64        `json:"level"`
+	Role  snowflake.ID `json:"role"`
+}
+
+// Greeting is the message for new members.
+type Greeting struct {
+	On      bool         `json:"on"`
+	Channel snowflake.ID `json:"channel"`
+	Text    string       `json:"text"`
+}
+
+// RoleMenu is the message where people pick their roles.
+type RoleMenu struct {
+	Channel snowflake.ID   `json:"channel"`
+	Message snowflake.ID   `json:"message"`
+	Text    string         `json:"text"`
+	Roles   []snowflake.ID `json:"roles"`
 }
 
 func defaultSettings() GuildSettings { return GuildSettings{GlobalXPMultiplier: 1} }
@@ -79,6 +114,9 @@ func Open(path string) (*DB, error) {
 		"CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT)",
 		"CREATE TABLE IF NOT EXISTS warnings (key TEXT PRIMARY KEY, value TEXT)",
 		"CREATE TABLE IF NOT EXISTS blacklist (key TEXT PRIMARY KEY, value TEXT)",
+		"CREATE TABLE IF NOT EXISTS playlists (key TEXT PRIMARY KEY, value TEXT)",
+		"CREATE TABLE IF NOT EXISTS modwarnings (key TEXT PRIMARY KEY, value TEXT)",
+		"CREATE TABLE IF NOT EXISTS reminders (key TEXT PRIMARY KEY, value TEXT)",
 	} {
 		if _, err := conn.Exec(q); err != nil {
 			return nil, err
@@ -147,8 +185,8 @@ func (db *DB) Close() {
 	_ = db.sql.Close()
 }
 
-// Load, Put and Delete are for features that keep a table of their own (add its
-// name to OpenDB). Keys and values are text, usually JSON. The table's name is
+// Load, Get, Put and Delete are for features that keep a table of their own (add its
+// name to Open). Keys and values are text, usually JSON. The table's name is
 // part of the query, so it must never come from a user.
 func (db *DB) Load(table string, f func(k, v string)) error {
 	rows, err := db.sql.Query("SELECT key, value FROM " + table)
@@ -163,6 +201,15 @@ func (db *DB) Load(table string, f func(k, v string)) error {
 		}
 	}
 	return rows.Err()
+}
+
+// Get returns "" if there's no such key.
+func (db *DB) Get(table, k string) (v string, err error) {
+	err = db.sql.QueryRow("SELECT value FROM "+table+" WHERE key = ?", k).Scan(&v)
+	if errors.Is(err, sql.ErrNoRows) {
+		err = nil
+	}
+	return v, err
 }
 
 func (db *DB) Put(table, k, v string) error {
@@ -306,7 +353,8 @@ func (db *DB) Settings(guild uint64) GuildSettings {
 	db.mu.Lock()
 	defer db.mu.Unlock()
 	s := db.settingsLocked(guild)
-	s.FilterBlock, s.FilterAllow = slices.Clone(s.FilterBlock), slices.Clone(s.FilterAllow)
+	s.FilterBlock, s.FilterAllow, s.ModRoles = slices.Clone(s.FilterBlock), slices.Clone(s.FilterAllow), slices.Clone(s.ModRoles)
+	s.Rewards = slices.Clone(s.Rewards)
 	return s
 }
 

@@ -28,6 +28,9 @@ import (
 	"potatobot/internal/music"
 	"potatobot/internal/presence/live"
 	"potatobot/internal/ranking"
+	"potatobot/internal/rolemenu"
+	"potatobot/internal/storage"
+	"potatobot/internal/welcome"
 )
 
 // Dashboard is everything the dashboard can ask the bot.
@@ -37,6 +40,8 @@ type Dashboard struct {
 	*ranking.Ranking
 	*moderation.Moderation
 	*music.Music
+	*welcome.Welcome
+	*rolemenu.RoleMenu
 	Presence *live.Presence
 
 	mu       sync.Mutex
@@ -45,8 +50,9 @@ type Dashboard struct {
 	searches map[string]context.CancelFunc
 }
 
-func New(b *core.Bot, filter *filter.Filter, ranking *ranking.Ranking, moderation *moderation.Moderation, music *music.Music) *Dashboard {
-	return &Dashboard{Bot: b, Filter: filter, Ranking: ranking, Moderation: moderation, Music: music,
+func New(b *core.Bot, filter *filter.Filter, ranking *ranking.Ranking, moderation *moderation.Moderation, music *music.Music,
+	welcome *welcome.Welcome, rolemenu *rolemenu.RoleMenu) *Dashboard {
+	return &Dashboard{Bot: b, Filter: filter, Ranking: ranking, Moderation: moderation, Music: music, Welcome: welcome, RoleMenu: rolemenu,
 		Presence: live.New(b, music.Counts), searches: map[string]context.CancelFunc{}}
 }
 
@@ -119,6 +125,7 @@ func (b *Dashboard) safeControl(e api.Envelope) (data any, err error) {
 
 var (
 	mentionRe = regexp.MustCompile(`<(@|#)(\d+)>`)
+	escapedRe = regexp.MustCompile(`\\([[:punct:]])`) // from core.Clean
 	linkRe    = regexp.MustCompile(`\[([^\]]*)\]\(https?://[^)]*\)`)
 )
 
@@ -143,7 +150,7 @@ func (b *Dashboard) plain(e api.Envelope, s string) string {
 		}
 		return p[2]
 	})
-	return strings.NewReplacer("**", "", "`", "").Replace(s)
+	return escapedRe.ReplaceAllString(strings.NewReplacer("**", "", "`", "").Replace(s), "$1")
 }
 
 const hiddenChannel = "a private channel"
@@ -191,6 +198,12 @@ func (b *Dashboard) control(e api.Envelope) (any, error) {
 	if _, ok := b.Client.Caches.Guild(g); !ok || g == 0 || !allowed(g) {
 		return nil, errors.New("the bot isn't in that server, or you aren't") // the same for both: strangers don't need to know
 	}
+	// who the log says it was; they don't have to be in the server
+	by := core.Actor{Owner: e.Owner}
+	by.User.ID = user
+	if m, ok := b.Client.Caches.Member(g, user); ok {
+		by.Member = m
+	}
 	switch e.Op {
 	case "music":
 		return b.controlMusic(g, user, e), nil
@@ -201,7 +214,7 @@ func (b *Dashboard) control(e api.Envelope) (any, error) {
 	case "search":
 		return b.controlSearch(g, e.User, r.Text)
 	case "server":
-		return b.controlServer(g), nil
+		return b.controlServer(g, e), nil
 	case "members":
 		return b.controlMembers(g, r.Text), nil
 	case "member":
@@ -211,7 +224,7 @@ func (b *Dashboard) control(e api.Envelope) (any, error) {
 	case "bans":
 		return b.controlBans(g)
 	case "mod":
-		return b.controlMod(g, r)
+		return b.controlMod(g, by, r)
 	case "rank":
 		return b.controlRank(g, r)
 	case "serverrank":
@@ -229,25 +242,51 @@ func (b *Dashboard) control(e api.Envelope) (any, error) {
 		if u == 0 {
 			return nil, errors.New("pick a member first")
 		}
-		b.DB.SetWarnings(uint64(g), uint64(u), 0)
+		if err := b.ClearWarnings(g, by, discord.User{ID: u}); err != nil {
+			return nil, err
+		}
 		return api.Reply{Text: fmt.Sprintf("Cleared the swear warnings of <@%d>.", u)}, nil
 	case "lockdown":
-		return textOr(b.controlLockdown(g, r.On))
+		return textOr(b.controlLockdown(g, by, r.On))
+	case "staff":
+		if r.Action == "log" {
+			r.Entry = r.Channel
+		}
+		return textOr(b.SetStaff(g, by, r.Action, core.ParseID(r.Entry)))
+	case "reward":
+		if err := between("the level", r.Level, 0, 1_000_000); err != nil {
+			return nil, err
+		}
+		return textOr(b.SetReward(g, by, core.ParseID(r.Entry), int64(r.Level)))
+	case "welcome":
+		switch r.Action {
+		case "message":
+			return textOr(b.SetGreeting(g, by, storage.Greeting{On: r.On, Channel: core.ParseID(r.Channel), Text: r.Text}))
+		case "role":
+			return textOr(b.SetNewRole(g, by, core.ParseID(r.Entry)))
+		}
+	case "rolemenu":
+		switch r.Action {
+		case "save":
+			var roles []snowflake.ID
+			for _, id := range r.Roles {
+				roles = append(roles, core.ParseID(id))
+			}
+			return textOr(b.SetMenu(g, by, core.ParseID(r.Channel), r.Text, roles))
+		case "remove":
+			return textOr(b.RemoveMenu(g, by))
+		}
 	case "filter":
 		if r.Action != "block" && r.Action != "allow" && r.Action != "remove" {
 			return nil, errors.New("unknown action")
 		}
-		return textOr(b.FilterWord(g, r.Action, core.Truncate(r.Text, 100)))
+		return textOr(b.FilterWord(g, by, r.Action, core.Truncate(r.Text, 100)))
 	}
 	return nil, errors.New("unknown request")
 }
 
-func (b *Dashboard) controlLockdown(g snowflake.ID, on bool) (string, error) {
-	owner := snowflake.ID(b.Cfg.Owner())
-	if _, ok := b.Client.Caches.Member(g, owner); !ok {
-		owner = 0
-	}
-	failed, err := b.SetLockdown(g, owner, on)
+func (b *Dashboard) controlLockdown(g snowflake.ID, by core.Actor, on bool) (string, error) {
+	failed, err := b.SetLockdown(g, by, on)
 	if err != nil {
 		return "", err
 	}

@@ -1,5 +1,5 @@
 // PotatoBot (Go) — ranking, level-up images, swear/slur filter, music,
-// owner-only admin commands and a dashboard. Built on disgo (with DAVE voice
+// moderation, owner-only admin commands and a dashboard. Built on disgo (with DAVE voice
 // encryption via godave/libdave, which Discord requires since March 2026).
 package main
 
@@ -116,6 +116,7 @@ func main() {
 	b.Client = client
 	connecting.Store(false)
 	go dashboard.Presence.Run(ctx)
+	go db.KeepBackups(ctx, "data/backups")
 
 	log.Printf("%s Starting %s...", cfg.Brand.Emoji, cfg.Brand.Name)
 	if err := client.OpenGateway(ctx); err != nil {

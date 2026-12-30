@@ -1,5 +1,6 @@
 use leptos::prelude::*;
 use serde_json::Value;
+use web_sys::VisibilityState;
 
 use super::{
     guide::{LogBox, invite_link},
@@ -48,6 +49,9 @@ pub fn Home() -> impl IntoView {
                 <a class="button" href="#music">"Open the music page"</a>
             </Card>
         </Show>
+        <Show when=move || app.on("music") && app.online() && app.servers.read().as_ref().is_some_and(|s| s.len() > 1)>
+            <Everywhere/>
+        </Show>
         <Show when=move || app.online() && !app.owner() && app.servers.read().as_ref().is_some_and(|s| s.is_empty())>
             <Empty icon="members" title="No server in common" text="You're not in a server with this bot anymore."/>
         </Show>
@@ -57,6 +61,36 @@ pub fn Home() -> impl IntoView {
                 <Show when=move || log.get()><LogBox/></Show>
             </details>
         </Show>
+    }
+}
+
+/// What each server is playing. Choosing one opens its music.
+#[component]
+fn Everywhere() -> impl IntoView {
+    let app = app();
+    app.load_servers();
+    let timer = set_interval_with_handle(
+        move || {
+            if document().visibility_state() != VisibilityState::Hidden {
+                app.load_servers();
+            }
+        },
+        std::time::Duration::from_secs(5),
+    );
+    on_cleanup(move || {
+        if let Ok(timer) = timer {
+            timer.clear();
+        }
+    });
+    view! {
+        <Card title="Playing in all servers">
+            <ul class="songs tall">{move || app.servers.get().unwrap_or_default().into_iter().map(|s| view! {
+                <li><a class="pick" href="#music" on:click=move |_| app.open_server(s.id.clone())>
+                    <Picture src=s.icon/>
+                    <span class="song"><b>{s.name}</b><span class="muted">{if s.note.is_empty() { "Nothing is playing".into() } else { s.note }}</span></span>
+                </a></li>
+            }).collect_view()}</ul>
+        </Card>
     }
 }
 

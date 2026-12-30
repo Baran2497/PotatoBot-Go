@@ -10,7 +10,7 @@ mod ui;
 use leptos::prelude::*;
 use pages::{
     guide::Guide, home::Home, login::Login, members::Members, moderation::Moderation, music::Music,
-    presence::PresencePage, ranking::Ranking, settings::Settings,
+    presence::PresencePage, ranking::Ranking, settings::Settings, welcome::Welcome,
 };
 use serde_json::Value;
 use state::{App, Page, app};
@@ -82,7 +82,7 @@ fn Shell() -> impl IntoView {
                 <a class="brand" href="#home"><span aria-hidden="true">{move || brand().0}</span><b>{move || brand().1}</b></a>
                 <Show when=move || app.guild.with(|g| !g.is_empty())>
                     <Show when=many fallback=move || view! { <span class="server">{move || app.guild_name()}</span> }>
-                        <select class="server" aria-label="Server" on:change:target=move |e| app.guild.set(e.target().value())>
+                        <select class="server" aria-label="Server" on:change:target=move |e| app.open_server(e.target().value())>
                             <For each=move || app.servers.get().unwrap_or_default() key=|s| (s.id.clone(), s.name.clone()) let(s)>
                                 {let id = s.id.clone(); view! { <option value=s.id selected=move || app.guild.get() == id>{s.name}</option> }}
                             </For>
@@ -113,6 +113,7 @@ fn Shell() -> impl IntoView {
                         Page::Members => view! { <Members/> }.into_any(),
                         Page::Moderation => view! { <Moderation/> }.into_any(),
                         Page::Ranking => view! { <Ranking/> }.into_any(),
+                        Page::Welcome => view! { <Welcome/> }.into_any(),
                         Page::Presence => view! { <PresencePage/> }.into_any(),
                         Page::Settings => view! { <Settings/> }.into_any(),
                     }

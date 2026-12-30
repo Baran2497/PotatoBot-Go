@@ -17,6 +17,9 @@ var Switches = []Switch{
 	{"ranking", "Ranking", "XP and levels for chatting, with cards and a leaderboard.", true},
 	{"filter", "Swear filter", "Removes swear words and warns whoever writes them.", true},
 	{"moderation", "Moderation", "Kick, ban, time out, lock channels and lockdown.", true},
+	{"welcome", "Welcome", "Greets new members and gives them a role.", true},
+	{"roles", "Pick-your-own roles", "A message with buttons where people choose their roles.", true},
+	{"reminders", "Reminders", "Sends people a message when they want one, with /remind.", true},
 	{"dashboard", "Dashboard for members", "Lets members control the music from their browser, with a link from /panel.", true},
 	{"example", "Example", "A dice with /roll: a small feature to copy for your own.", false},
 }

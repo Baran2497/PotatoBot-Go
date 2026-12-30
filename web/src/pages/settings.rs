@@ -115,7 +115,7 @@ fn Body() -> impl IntoView {
     view! {
         <div class="grid">
             <Card title="What the bot does">
-                <p class="muted">"Something that's off has no commands in Discord and does nothing."</p>
+                <p class="muted">"What's off does nothing and has no commands."</p>
                 {move || features.get().into_iter().map(|f| {
                     let id = f.id.clone();
                     view! { <Toggle title=f.title text=f.what on=Signal::stored(f.on) change=move |on| save(Change { features: Some([(id.clone(), on)].into()), ..Default::default() })/> }
@@ -130,7 +130,7 @@ fn Body() -> impl IntoView {
                 <Field label="Link" hint="Your website, or where the code is."><input inputmode="url" maxlength="300" autocomplete="off" bind:value=link/></Field>
                 <Field label="What /facts says" hint="Empty: the command isn't there."><input maxlength="1000" autocomplete="off" bind:value=fact/></Field>
                 <Act op=op::SAVE class="main" request=look done=done>"Save"</Act>
-                <p class="muted">"The bot's name and picture in Discord are changed in the Developer Portal."</p>
+                <p class="muted">"Its name and picture in Discord are set in the Developer Portal."</p>
             </Card>
             <Show when=move || app.on("filter")>
                 <Card title="Swear filter">
@@ -143,7 +143,7 @@ fn Body() -> impl IntoView {
                 </Card>
             </Show>
             <Card title="Dashboard">
-                <Toggle title="Open it from anywhere" text="Through a free Cloudflare address, which is a new one after every start. Off: only on the bot's computer." on=tunnel
+                <Toggle title="Open it from anywhere" text="Through a free Cloudflare address, new after every start. Off: only on the bot's computer." on=tunnel
                     change=move |on| if on || app.local() { save(Change { tunnel: Some(on), ..Default::default() }) } else {
                         app.question.set(Some(Question { title: "Close the dashboard to the internet?".into(), text: "You're using it from elsewhere, so you lose the connection at once. You can only turn this on again at the bot's computer.".into(), yes: "Close it",
                             run: Callback::new(move |_| save(Change { tunnel: Some(false), ..Default::default() })) }));

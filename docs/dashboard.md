@@ -17,16 +17,34 @@ Nobody has a password. There are three ways in:
 | | members | owner | owner, at the bot's computer |
 |---|---|---|---|
 | see and control the music, in servers they're in | ✓ | ✓ | ✓ |
-| members, moderation, ranks, filter, song blacklist, presence | | ✓ | ✓ |
+| members, moderation, ranks, roles, welcome message, filter, song blacklist, presence | | ✓ | ✓ |
 | settings, log, start and stop the bot | | ✓ | ✓ |
 | change the token or the owner, install programs, close everything | | | ✓ |
 
-The owner is the user in `OWNER_ID`. Members lose access as soon as they leave the server, and only
+The owner is the user in `OWNER_ID`. [Moderators](using.md#moderators) use commands in Discord; here they can do the
+same as other members. Members lose access as soon as they leave the server, and only
 see voice channels they can join. The dashboard never
 shows the token, not even a part of it.
 
 **Settings → Log everyone else out** ends all other logins and unused links at once. Restarting the start window
 does too.
+
+## Choose moderators
+
+On the **Moderation** page, the card **Moderators and log** has the roles that can moderate the selected server, and the
+channel where that's logged. It's the same as [`/staff`](using.md#moderators) in Discord, and it shows what's wrong, for
+example when everyone can read the log channel. What you do on the dashboard is logged there too.
+
+## Roles and the welcome message
+
+You set these up for each server, and only here:
+
+- **Ranking** page: [roles for reaching a level](using.md#roles-for-levels).
+- **Welcome** page: the [welcome message and the role for new members](using.md#new-members), and the message where people
+  [pick their own roles](using.md#pick-your-own-roles).
+
+The bot's role must be **above** the roles it gives. Roles it can't give are refused with the reason, and if something is
+wrong later, the page says so. Changes are written in the moderation log.
 
 ## From the internet
 

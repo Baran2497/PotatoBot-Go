@@ -44,14 +44,17 @@ pub fn Playing(#[prop(optional)] large: bool) -> impl IntoView {
     }
 }
 
-fn player(app: App, action: &str, amount: i64) -> Value {
+fn request(app: App, action: &str, amount: i64) -> Request {
     Request {
         guild: app.guild.get_untracked(),
         action: action.into(),
         amount,
         ..Default::default()
     }
-    .into()
+}
+
+fn player(app: App, action: &str, amount: i64) -> Value {
+    request(app, action, amount).into()
 }
 
 #[component]
@@ -78,21 +81,26 @@ fn Controls() -> impl IntoView {
     let nothing = Signal::derive(move || app.music.read().as_ref().is_none_or(|m| m.current.is_none()));
     let paused = move || app.music.read().as_ref().is_some_and(|m| m.paused);
     let away = Signal::derive(move || app.music.read().as_ref().is_none_or(|m| m.channel.is_empty()));
-    // shown at once; if it doesn't work, the real state comes back
     let toggle = move |_| {
         let was = paused();
-        let at = app.position();
-        app.music.update(|m| {
-            if let Some(m) = m {
-                (m.paused, m.position) = (!was, at);
-            }
-        });
-        app.music_at.set(js_sys::Date::now());
+        let request = request(app, if was { "resume" } else { "pause" }, 0);
+        spawn_local(app.player_now(request, move |m| m.paused = !was));
+    };
+    // one at a time, or a double click skips two songs
+    let skipping = RwSignal::new(false);
+    let skip = move |_| {
+        if skipping.get_untracked() {
+            return;
+        }
+        skipping.set(true);
         spawn_local(async move {
-            if let Err(e) = call::<Reply>(op::PLAYER, &player(app, if was { "resume" } else { "pause" }, 0)).await {
-                app.failed(e);
-                app.undo();
-            }
+            let next = |m: &mut Player| {
+                m.current = (!m.queue.is_empty()).then(|| m.queue.remove(0));
+                m.paused &= m.current.is_some();
+                m.position = 0;
+            };
+            app.player_now(request(app, "skip", 0), next).await;
+            let _ = skipping.try_set(false);
         });
     };
     let volume = RwSignal::new(100);
@@ -113,6 +121,11 @@ fn Controls() -> impl IntoView {
             if volume.try_get_untracked() == Some(v)
                 && let Err(e) = call::<Reply>(op::PLAYER, &player(app, "volume", v)).await
             {
+                if volume.try_get_untracked() == Some(v)
+                    && let Some(m) = app.music.read_untracked().as_ref()
+                {
+                    volume.set(m.volume);
+                }
                 app.failed(e);
                 app.undo();
             }
@@ -130,7 +143,7 @@ fn Controls() -> impl IntoView {
             <button type="button" class="play main" disabled=nothing aria-label=move || if paused() { "Play" } else { "Pause" } on:click=toggle>
                 {move || view! { <Icon name=if paused() || nothing.get() { "play" } else { "pause" }/> }}
             </button>
-            {button("skip", "Skip this song")}
+            <button type="button" class="icon" disabled=nothing aria-label="Skip this song" title="Skip this song" on:click=skip><Icon name="skip"/></button>
             <Act op=op::PLAYER class="icon" label="Stop and clear the queue" disabled=nothing request=move |_| Ok(player(app, "stop", 0))
                 ask=move |_| ("Stop the music?".into(), "The song stops and the queue is cleared, for everyone who's listening.".into(), "Stop")><Icon name="stop"/></Act>
         </div>
@@ -281,9 +294,6 @@ fn Queue() -> impl IntoView {
     view! {
         <section class="card">
             <h2>{title}</h2>
-            <Show when=move || app.owner() && current.read().is_some()>
-                <button type="button" class="quiet" on:click=move |_| choose.set(current.get_untracked())><Icon name="block"/>"Blacklist the song that's playing"</button>
-            </Show>
             <Show when=move || !queue.read().is_empty() fallback=|| view! { <Empty icon="music" title="The queue is empty" text="Songs you add wait here."/> }>
                 <ol class="songs">
                     {move || queue.get().into_iter().enumerate().map(|(i, t)| {
@@ -303,6 +313,9 @@ fn Queue() -> impl IntoView {
                         }
                     }).collect_view()}
                 </ol>
+            </Show>
+            <Show when=move || app.owner() && current.read().is_some()>
+                <button type="button" class="quiet" on:click=move |_| choose.set(current.get_untracked())><Icon name="block"/>"Blacklist the song that's playing"</button>
             </Show>
         </section>
         <BlockSong song=choose/>
@@ -363,7 +376,7 @@ const WAYS: [(&str, &str, &str, &str, &str); 4] = [
         "Exact track",
         "Link or YouTube video ID",
         "https://…",
-        "Blocks this one track, however its link is written. Works with YouTube, Spotify and SoundCloud.",
+        "Blocks this one track from YouTube, Spotify or SoundCloud.",
     ),
     (
         "title_artist",
@@ -384,7 +397,7 @@ const WAYS: [(&str, &str, &str, &str, &str); 4] = [
         "Keyword",
         "Keyword or phrase",
         "For example nightcore",
-        "Blocks every song with these words in its title or artist. That can be a lot, so be specific.",
+        "Blocks every title and artist with these words. That can be a lot, so be specific.",
     ),
 ];
 

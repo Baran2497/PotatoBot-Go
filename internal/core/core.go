@@ -3,6 +3,8 @@
 package core
 
 import (
+	"errors"
+	"fmt"
 	"log"
 	"net/http"
 	"strings"
@@ -31,6 +33,11 @@ type Bot struct {
 	features []Feature
 	Commands map[string]Command // by name
 	Started  time.Time
+
+	Logging sync.WaitGroup // posts to moderation logs, and roles being given, that are still going on
+
+	roleMu    sync.Mutex
+	roleFails map[snowflake.ID]roleFail // by role, see roles.go
 }
 
 func New(cfg *config.Config, db *storage.DB) *Bot {
@@ -39,10 +46,13 @@ func New(cfg *config.Config, db *storage.DB) *Bot {
 		HTTP:    &http.Client{Timeout: 20 * time.Second},
 		avatars: map[string][]byte{},
 		Started: time.Now(),
+
+		roleFails: map[snowflake.ID]roleFail{},
 	}
 }
 
-// IsOwner: the bot owner (OWNER_ID in config.json) is the only one allowed to run admin commands.
+// IsOwner: the bot owner (OWNER_ID in config.json) may use every command. What
+// moderators may do is in staff.go.
 func (b *Bot) IsOwner(id snowflake.ID) bool {
 	o := b.Cfg.Owner()
 	return o != 0 && uint64(id) == o
@@ -82,6 +92,18 @@ func (b *Bot) BotPermsIn(guild, channel snowflake.ID) (discord.Permissions, bool
 		return 0, false
 	}
 	return b.Client.Caches.MemberPermissionsInChannel(ch, me), true
+}
+
+// CanPost says why the bot can't write in a channel.
+func (b *Bot) CanPost(guild, channel snowflake.ID) error {
+	ch, ok := b.Client.Caches.Channel(channel)
+	if _, chat := ch.(discord.GuildMessageChannel); !ok || !chat || ch.GuildID() != guild {
+		return errors.New("That channel isn't in this server (anymore), or nobody can write in it.")
+	}
+	if perms, _ := b.BotPermsIn(guild, channel); !perms.Has(discord.PermissionViewChannel, discord.PermissionSendMessages) {
+		return fmt.Errorf("I can't post in <#%d>. I need **View Channel** and **Send Messages** there.", channel)
+	}
+	return nil
 }
 
 func (b *Bot) GuildPerms(guild, user snowflake.ID) discord.Permissions {

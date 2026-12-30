@@ -16,6 +16,8 @@
   1.6 seconds, a search 3.4 → 2.3, a Spotify link 5.5 → 3.1, and `/skip` 4.1 → 0.1. That's the middle of 4 or 5
   songs each. Yours will differ: it depends on the computer, the connection and YouTube.
 - Block songs for each server: one track, a title, or a keyword.
+- If the bot is in more than one server, the dashboard's Home page shows what each one is playing. Choose one to open
+  its music.
 - Links to private addresses, like your router's page, are now also refused when a public website leads there.
 
 **Your own bot**
@@ -25,8 +27,34 @@
 - The code is split into features, with [a small one to copy](docs/add-a-feature.md).
 - Files for [Docker](docs/hosting.md#docker). They're new, and nobody has run a real bot with them yet.
 
+**Moderators**
+
+- Choose roles that can moderate, for each server, with `/staff` or on the dashboard. They can use `/mod` (except
+  `say`), `/lockdown`, and see and clear swear warnings, but not against you, admins, each other or higher roles.
+- Choose a channel for the moderation log: who did what, to whom and why.
+- If you choose nothing, everything stays as it was: only you can moderate. [How it works](docs/using.md#moderators)
+
+- Moderators can give warnings with a reason: `/mod warn`, `history` and `unwarn`. They never punish anyone by
+  themselves.
+- Moderators can only `/mod unlock` a channel that was locked with `/mod lock`, so they can't open your announcements.
+  It puts back what the channel had before. Channels locked before this update can only be unlocked by you.
+
+**Roles and new members**, on the dashboard, for each server
+
+- [Roles for reaching a level](docs/using.md#roles-for-levels).
+- Your own [welcome message, and a role for new members](docs/using.md#new-members).
+- A message with buttons where people [pick their own roles](docs/using.md#pick-your-own-roles).
+- The bot's role must be **above** the roles it gives. It never gives roles that can moderate or manage things.
+- If you choose nothing, everything stays as it was.
+
+**For everyone**
+
+- [Playlists](docs/using.md#playlists): `/playlist save` keeps the queue, `/playlist play` brings it back.
+- [Reminders](docs/using.md#reminders): `/remind me when:2h text:…`.
+
 **Smaller things**
 
+- The bot copies its database once a day and keeps 7 copies. [How to restore one](docs/using.md#backups).
 - The bot's status in Discord is set on the dashboard, with live numbers and presets that take turns.
 - `/mod` answers right away. What goes wrong is still only shown to you.
 - The database and `config.json` can only be read by your own account on the computer (macOS and Linux).

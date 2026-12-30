@@ -38,7 +38,7 @@ func TestSwitches(t *testing.T) {
 		}
 	}
 	newApp(b)
-	if got := names(); !slices.Equal(got, []string{"facts", "help", "ping"}) {
+	if got := names(); !slices.Equal(got, []string{"facts", "help", "ping", "staff"}) {
 		t.Errorf("commands with everything off: %v", got)
 	}
 	if b.Intents()&(gateway.IntentMessageContent|gateway.IntentGuildVoiceStates) != 0 {
@@ -51,11 +51,14 @@ func TestSwitches(t *testing.T) {
 
 	// each on its own: exactly its commands are gone
 	for off, commands := range map[string][]string{
-		"music":      {"leave", "nowplaying", "pause", "play", "queue", "remove", "resume", "shuffle", "skip", "stop", "volume"},
+		"music":      {"leave", "nowplaying", "pause", "play", "playlist", "queue", "remove", "resume", "shuffle", "skip", "stop", "volume"},
 		"ranking":    {"leaderboard", "level", "rank"},
 		"filter":     {"filter"},
 		"moderation": {"lockdown", "mod"},
 		"dashboard":  {"panel"},
+		"welcome":    nil,
+		"roles":      nil,
+		"reminders":  {"remind"},
 		"example":    nil, // already off
 	} {
 		b.Cfg.Features = map[string]bool{off: false}

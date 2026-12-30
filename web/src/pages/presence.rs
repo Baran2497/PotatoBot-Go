@@ -115,7 +115,7 @@ pub fn PresencePage() -> impl IntoView {
     });
     view! {
         <h1>"Presence"</h1>
-        <p class="muted">"What people see next to the bot's name in Discord, the same in every server. You can change it while the bot is off, too."</p>
+        <p class="muted">"What people see next to the bot's name in Discord, in every server."</p>
         <Show when=move || ready.get() fallback=Loading>
             <div class="columns">
                 <Editor form=form/>

@@ -3,8 +3,10 @@ package dashboard
 // Members, ranks, moderation and lists: only for the owner.
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -46,8 +48,8 @@ func checkMultiplier(m float64) error {
 	return nil
 }
 
-func (b *Dashboard) controlMod(g snowflake.ID, r api.Request) (any, error) {
-	m := moderation.ModRequest{Action: r.Action, User: core.ParseID(r.User), Reason: r.Reason, Message: strings.TrimSpace(r.Text),
+func (b *Dashboard) controlMod(g snowflake.ID, by core.Actor, r api.Request) (any, error) {
+	m := moderation.ModRequest{By: by, Action: r.Action, User: core.ParseID(r.User), Reason: r.Reason, Message: strings.TrimSpace(r.Text),
 		Minutes: r.Amount, Amount: r.Amount, Seconds: r.Amount}
 	var err error
 	switch r.Action {
@@ -137,13 +139,21 @@ func (b *Dashboard) controlServers(allowed func(snowflake.ID) bool) []api.Named 
 		if icon := g.IconURL(); icon != nil {
 			e.Icon = *icon
 		}
+		if b.Cfg.On("music") {
+			if p := b.Overview(g.ID); p.Current != nil {
+				e.Note = p.Current.Title
+				if p.Paused {
+					e.Note = "Paused: " + e.Note
+				}
+			}
+		}
 		out = append(out, e)
 	}
 	sort.Slice(out, func(i, j int) bool { return strings.ToLower(out[i].Name) < strings.ToLower(out[j].Name) })
 	return out
 }
 
-func (b *Dashboard) controlServer(g snowflake.ID) any {
+func (b *Dashboard) controlServer(g snowflake.ID, e api.Envelope) any {
 	s := b.DB.Settings(uint64(g))
 	type channel struct {
 		api.Named
@@ -171,8 +181,54 @@ func (b *Dashboard) controlServer(g snowflake.ID) any {
 	for _, c := range chans {
 		list = append(list, c.Named)
 	}
-	return api.Server{Channels: list, Lockdown: s.Lockdown != nil, Multiplier: s.GlobalXPMultiplier,
-		Block: append([]string{}, s.FilterBlock...), Allow: append([]string{}, s.FilterAllow...)}
+	// highest first, like in Discord's settings; and the chosen ones that were deleted, to take them off
+	roles := []api.Role{}
+	known := slices.SortedFunc(b.Client.Caches.Roles(g), func(a, z discord.Role) int { return cmp.Compare(z.Position, a.Position) })
+	for _, role := range known {
+		if role.ID != g && !role.Managed && role.Tags == nil {
+			refused := ""
+			if err := b.CanGive(g, role.ID); err != nil {
+				refused = b.plain(e, err.Error())
+			}
+			roles = append(roles, api.Role{ID: role.ID.String(), Name: role.Name, Mods: slices.Contains(s.ModRoles, role.ID), Refused: refused})
+		}
+	}
+	for _, id := range s.ModRoles {
+		if !slices.ContainsFunc(known, func(r discord.Role) bool { return r.ID == id }) {
+			roles = append(roles, api.Role{ID: id.String(), Name: "a deleted role", Mods: true})
+		}
+	}
+	guild, _ := b.Client.Caches.Guild(g)
+	out := api.Server{Channels: list, Roles: roles, Log: idOr(s.LogChannel), Warnings: b.StaffWarnings(g), Lockdown: s.Lockdown != nil, Multiplier: s.GlobalXPMultiplier,
+		Block: append([]string{}, s.FilterBlock...), Allow: append([]string{}, s.FilterAllow...),
+		Members: guild.MemberCount, Rewards: []api.Reward{}, NewRole: idOr(s.NewRole),
+		WelcomeProblems: b.WelcomeProblems(g), MenuProblems: b.MenuProblems(g)}
+	for _, r := range s.Rewards {
+		out.Rewards = append(out.Rewards, api.Reward{Role: r.Role.String(), Level: r.Level, Problem: b.plain(e, b.RoleProblem(g, r.Role))})
+	}
+	for _, list := range [][]string{out.WelcomeProblems, out.MenuProblems} {
+		for i := range list {
+			list[i] = b.plain(e, list[i])
+		}
+	}
+	if m := s.Greeting; m != nil {
+		out.Greeting = &api.Greeting{On: m.On, Channel: idOr(m.Channel), Text: m.Text}
+	}
+	if m := s.RoleMenu; m != nil {
+		out.RoleMenu = &api.RoleMenu{Channel: m.Channel.String(), Text: m.Text}
+		for _, id := range m.Roles {
+			out.RoleMenu.Roles = append(out.RoleMenu.Roles, id.String())
+		}
+	}
+	return out
+}
+
+// idOr is an id for the website, "" = none.
+func idOr(id snowflake.ID) string {
+	if id == 0 {
+		return ""
+	}
+	return id.String()
 }
 
 // memberInfo leaves out the leaderboard position, which takes longer to work out.

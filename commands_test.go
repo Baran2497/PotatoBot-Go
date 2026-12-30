@@ -9,13 +9,14 @@ import (
 
 	"potatobot/internal/config"
 	"potatobot/internal/core"
+	"potatobot/internal/coretest"
 )
 
 var nameRe = regexp.MustCompile(`^[-_\p{Ll}\p{N}]{1,32}$`)
 
 // Discord rejects ALL commands if one breaks its rules, so check them here.
 func TestSlashDefinitionsFollowDiscordRules(t *testing.T) {
-	defs := newApp(core.New(&config.Config{Brand: config.Brand{Name: "x", Fact: "y"}}, nil)).SlashDefinitions()
+	defs := newApp(core.New(&config.Config{Brand: config.Brand{Name: "x", Fact: "y"}}, coretest.NewDB(t))).SlashDefinitions()
 	if len(defs) > 100 {
 		t.Fatalf("%d commands, Discord allows 100", len(defs))
 	}
@@ -56,6 +57,8 @@ func TestSlashDefinitionsFollowDiscordRules(t *testing.T) {
 			case discord.ApplicationCommandOptionFloat:
 				required = v.Required
 			case discord.ApplicationCommandOptionBool:
+				required = v.Required
+			case discord.ApplicationCommandOptionRole:
 				required = v.Required
 			case discord.ApplicationCommandOptionChannel:
 				required = v.Required

@@ -167,6 +167,11 @@ func (p *Player) source(ctx context.Context, q *queued, again bool) (source, err
 			}
 		}
 	}
+	if info.saved && isLink(song.source) {
+		if err := checkLink(song.source); err != nil {
+			return source{}, err
+		}
+	}
 	if again {
 		p.bot.songs.forget(song.source, 1)
 	}
@@ -510,6 +515,11 @@ func closeConn(conn voice.Conn) {
 
 // Play plays (or queues) `query`, joining `voiceCh` or the user's voice channel.
 func (b *Music) Play(guild, user snowflake.ID, userName string, text, voiceCh snowflake.ID, query string) (msg string, err error) {
+	return b.enqueue(guild, user, userName, text, voiceCh, query, nil)
+}
+
+// enqueue is Play, also for songs that are known already: then query isn't used.
+func (b *Music) enqueue(guild, user snowflake.ID, userName string, text, voiceCh snowflake.ID, query string, tracks []*TrackInfo) (msg string, err error) {
 	asked := time.Now()
 	current := b.BotChannel(guild)
 	target := voiceCh
@@ -550,7 +560,7 @@ func (b *Music) Play(guild, user snowflake.ID, userName string, text, voiceCh sn
 	}
 
 	q := trimLink(query)
-	if b.Blacklist(guild).blocksRequest(q) {
+	if tracks == nil && b.Blacklist(guild).blocksRequest(q) {
 		return "", errBlacklisted
 	}
 
@@ -559,9 +569,10 @@ func (b *Music) Play(guild, user snowflake.ID, userName string, text, voiceCh sn
 		joining = true
 		go func() { joined <- b.connect(p, target) }()
 	}
-	tracks, err := b.Resolve(context.Background(), q)
-	if err != nil {
-		return "", err
+	if tracks == nil {
+		if tracks, err = b.Resolve(context.Background(), q); err != nil {
+			return "", err
+		}
 	}
 	lookedUp := time.Now()
 	for _, t := range tracks {

@@ -1,8 +1,11 @@
 //! What every page shares: who is logged in, what the bot is doing, and the
 //! connection that keeps it up to date.
 
+use std::{any::Any, collections::HashMap};
+
 use gloo_timers::future::TimeoutFuture;
 use leptos::{prelude::*, task::spawn_local};
+use serde::de::DeserializeOwned;
 use serde_json::Value;
 use web_sys::{AbortController, VisibilityState};
 
@@ -15,17 +18,19 @@ pub enum Page {
     Members,
     Moderation,
     Ranking,
+    Welcome,
     Presence,
     Settings,
 }
 
 impl Page {
-    pub const ALL: [Page; 7] = [
+    pub const ALL: [Page; 8] = [
         Page::Home,
         Page::Music,
         Page::Members,
         Page::Moderation,
         Page::Ranking,
+        Page::Welcome,
         Page::Presence,
         Page::Settings,
     ];
@@ -38,6 +43,7 @@ impl Page {
             Page::Members => ("Members", "members", ""),
             Page::Moderation => ("Moderation", "shield", ""),
             Page::Ranking => ("Ranking", "trophy", "ranking"),
+            Page::Welcome => ("Welcome", "welcome", ""),
             Page::Presence => ("Presence", "badge", ""),
             Page::Settings => ("Settings", "gear", ""),
         }
@@ -68,6 +74,18 @@ pub struct Toast {
     pub text: String,
     pub bad: bool,
 }
+
+/// The last answers for the pages, so they're there at once on the next visit.
+/// Only in memory, and only for this login and this server.
+#[derive(Default)]
+struct Known {
+    /// Goes up when everything is forgotten, so late answers aren't kept.
+    age: u32,
+    answers: HashMap<String, Box<dyn Any + Send + Sync>>,
+}
+
+/// What a page asked for: nothing yet, the answer, or why there's none.
+pub type Answer<T> = Option<Result<T, Failed>>;
 
 #[derive(Clone, Copy)]
 pub struct App {
@@ -103,6 +121,7 @@ pub struct App {
     pub toasts: RwSignal<Vec<Toast>>,
     pub question: RwSignal<Option<Question>>,
     waiting: StoredValue<Option<AbortController>, LocalStorage>,
+    known: StoredValue<Known>,
 }
 
 pub fn app() -> App {
@@ -114,8 +133,8 @@ fn address_hash() -> String {
 }
 
 impl App {
-    pub fn start() -> App {
-        let app = App {
+    fn new(now: f64) -> App {
+        App {
             hello: RwSignal::new(None),
             login_note: RwSignal::new(String::new()),
             page: RwSignal::new(Page::Home),
@@ -136,11 +155,16 @@ impl App {
             restart: RwSignal::new(false),
             guiding: RwSignal::new(false),
             member: RwSignal::new(String::new()),
-            now: RwSignal::new(js_sys::Date::now()),
+            now: RwSignal::new(now),
             toasts: RwSignal::new(vec![]),
             question: RwSignal::new(None),
             waiting: StoredValue::new_local(None),
-        };
+            known: StoredValue::new(Known::default()),
+        }
+    }
+
+    pub fn start() -> App {
+        let app = App::new(js_sys::Date::now());
         provide_context(app);
         set_interval(
             move || app.now.set(js_sys::Date::now()),
@@ -216,7 +240,8 @@ impl App {
                 .is_none_or(|s| s.features.get(feature).copied().unwrap_or(true))
     }
     pub fn may_see(self, page: Page) -> bool {
-        self.on(page.about().2) && (self.owner() || matches!(page, Page::Home | Page::Music))
+        let on = page != Page::Welcome || self.on("welcome") || self.on("roles");
+        on && self.on(page.about().2) && (self.owner() || matches!(page, Page::Home | Page::Music))
     }
     pub fn guild_name(self) -> String {
         let guild = self.guild.get();
@@ -272,7 +297,118 @@ impl App {
         }
     }
 
+    fn forget(self) {
+        self.known.update_value(|k| {
+            k.age += 1;
+            k.answers.clear();
+        });
+        self.member.set(String::new());
+    }
+
+    /// Keeps an answer, unless everything was forgotten since it was asked for.
+    fn keep<T: Send + Sync + 'static>(self, age: u32, key: String, answer: T) -> bool {
+        let mut kept = false;
+        self.known.update_value(|k| {
+            kept = k.age == age;
+            if kept {
+                k.answers.insert(key, Box::new(answer));
+            }
+        });
+        kept
+    }
+
+    fn recall<T: Clone + 'static>(self, key: &str) -> Option<T> {
+        self.known
+            .with_value(|k| k.answers.get(key).and_then(|a| a.downcast_ref::<T>()).cloned())
+    }
+
+    /// Changes the server that the pages are about.
+    pub fn open_server(self, id: String) {
+        if self.guild.get_untracked() != id {
+            self.forget();
+            self.guild.set(id);
+        }
+    }
+
+    /// A request about the selected server, if there is one.
+    pub fn here(self) -> Option<Request> {
+        let guild = self.guild.get();
+        (!guild.is_empty()).then(|| Request {
+            guild,
+            ..Default::default()
+        })
+    }
+
+    /// What the server answers to `request`: the last known answer at once, then the
+    /// newest one. The callback asks again.
+    pub fn remember<T>(
+        self,
+        op: &'static str,
+        request: impl Fn() -> Option<Request> + 'static,
+    ) -> (RwSignal<Answer<T>>, Callback<Reply>)
+    where
+        T: Clone + PartialEq + DeserializeOwned + Send + Sync + 'static,
+    {
+        let data = RwSignal::new(None);
+        let again = RwSignal::new(());
+        let newest = StoredValue::new(0);
+        let show = move |answer: Answer<T>| {
+            // lists keep their place if nothing is new
+            if data.try_with_untracked(|d| *d != answer) == Some(true) {
+                data.set(answer);
+            }
+        };
+        Effect::new(move |before: Option<String>| {
+            again.track();
+            newest.update_value(|n| *n += 1);
+            let turn = newest.get_value();
+            let Some(request) = request() else {
+                show(None);
+                return String::new();
+            };
+            let guild = request.guild.clone();
+            let body = Value::from(request);
+            let key = format!("{op} {body}");
+            match self.recall(&key) {
+                Some(known) => show(Some(Ok(known))),
+                None if before.as_ref() != Some(&guild) => show(None),
+                None => {}
+            }
+            let age = self.known.with_value(|k| k.age);
+            spawn_local(async move {
+                let answer = call::<T>(op, &body).await;
+                // a page that was left still keeps its answer for the next visit
+                let old = newest.try_get_value().is_some_and(|n| n != turn);
+                if old || self.known.with_value(|k| k.age) != age {
+                    return;
+                }
+                match answer {
+                    Ok(answer) => {
+                        self.keep(age, key, answer.clone());
+                        show(Some(Ok(answer)));
+                    }
+                    Err(e) if e.code == 401 => self.failed(e),
+                    // no connection, or too many requests: what's there may still be right
+                    Err(e) if matches!(e.code, 0 | 429) && self.recall::<T>(&key).is_some() => {
+                        if newest.try_get_value().is_some() {
+                            self.failed(e);
+                        }
+                    }
+                    Err(e) => {
+                        self.known.update_value(|k| {
+                            k.answers.remove(&key);
+                        });
+                        show(Some(Err(e)));
+                    }
+                }
+            });
+            guild
+        });
+        (data, Callback::new(move |_| again.set(())))
+    }
+
     pub fn logged_out(self, note: &str) {
+        self.forget();
         self.login_note.set(note.into());
         self.hello.update(|h| {
             if let Some(h) = h {
@@ -296,8 +432,7 @@ impl App {
             let has = |id: &str| list.iter().any(|g| g.id == id);
             if !has(&self.guild.get_untracked()) {
                 let first = self.me_untracked().map(|m| m.guild).filter(|g| has(g));
-                self.guild
-                    .set(first.or(list.first().map(|g| g.id.clone())).unwrap_or_default());
+                self.open_server(first.or(list.first().map(|g| g.id.clone())).unwrap_or_default());
             }
             if self.servers.read_untracked().as_ref() != Some(&list) {
                 self.servers.set(Some(list));
@@ -332,8 +467,9 @@ impl App {
                 code: code.into(),
                 ..Default::default()
             };
-            if let Err(e) = call::<Reply>(op::LOGIN, &request.into()).await {
-                self.login_note.set(e.text);
+            match call::<Reply>(op::LOGIN, &request.into()).await {
+                Ok(_) => self.forget(), // it may be someone else now
+                Err(e) => self.login_note.set(e.text),
             }
         } else if hash == "#error" {
             self.login_note
@@ -375,6 +511,36 @@ impl App {
     pub fn undo(self) {
         self.seen.update(|s| s.music.clear());
         self.ask_again();
+    }
+
+    /// Asks the player for something and shows it at once. If it doesn't work, the
+    /// player goes back to how it was, with a message.
+    pub async fn player_now(self, request: Request, change: impl FnOnce(&mut Player)) {
+        let before = (self.music.get_untracked(), self.music_at.get_untracked());
+        let at = untrack(|| self.position());
+        self.music.update(|m| {
+            if let Some(m) = m {
+                m.position = at;
+                change(m);
+            }
+        });
+        let now = js_sys::Date::now();
+        self.now.set(now);
+        self.music_at.set(now);
+        let guess = self.music.get_untracked();
+        match call::<Reply>(op::PLAYER, &request.into()).await {
+            Ok(reply) if reply.text.is_empty() => {}
+            Ok(reply) => self.toast(reply.text, false),
+            Err(e) => {
+                // unless something newer is shown already
+                if self.music.read_untracked() == guess {
+                    self.music.set(before.0);
+                    self.music_at.set(before.1);
+                }
+                self.failed(e);
+                self.undo();
+            }
+        }
     }
 
     /// Keeps asking the server what's new. It answers when there is something.
@@ -453,5 +619,59 @@ impl App {
             self.log_next.set(live.log_next);
         }
         self.seen.set(live.seen);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn with_answer() -> App {
+        let app = App::new(0.0);
+        app.open_server("1".into());
+        assert!(app.keep(app.known.with_value(|k| k.age), "members".into(), 7));
+        app.member.set("5".into());
+        assert_eq!(app.recall::<i32>("members"), Some(7));
+        app
+    }
+
+    fn forgotten(app: App) {
+        assert_eq!(app.recall::<i32>("members"), None);
+        assert_eq!(app.member.get_untracked(), "");
+        // an answer that was still on its way
+        assert!(!app.keep(1, "members".into(), 8));
+        assert_eq!(app.recall::<i32>("members"), None);
+    }
+
+    #[test]
+    fn answers_are_forgotten_on_logout() {
+        Owner::new().with(|| {
+            let app = with_answer();
+            app.logged_out("");
+            forgotten(app);
+        });
+    }
+
+    #[test]
+    fn answers_are_forgotten_when_the_login_ends() {
+        Owner::new().with(|| {
+            let app = with_answer();
+            app.failed(Failed {
+                code: 401,
+                text: String::new(),
+            });
+            forgotten(app);
+        });
+    }
+
+    #[test]
+    fn answers_are_forgotten_on_another_server() {
+        Owner::new().with(|| {
+            let app = with_answer();
+            app.open_server("1".into());
+            assert_eq!(app.recall::<i32>("members"), Some(7));
+            app.open_server("2".into());
+            forgotten(app);
+        });
     }
 }

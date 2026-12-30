@@ -1,7 +1,9 @@
 package core
 
 import (
+	"log"
 	"strings"
+	"time"
 
 	"github.com/disgoorg/disgo/bot"
 	"github.com/disgoorg/disgo/discord"
@@ -27,13 +29,15 @@ type Feature struct {
 // description of 1-100 characters, up to 25 options, the required ones first.
 type Command struct {
 	discord.SlashCommandCreate
-	Owner bool // only for the bot owner
+	Owner bool     // only for the bot owner
+	Mods  []string // except these subcommands, which moderators can use too; see ModCmd
 	Run   func(c *Ctx)
 }
 
 // Sections of /help. A feature can also have one of its own.
 const (
 	HelpEveryone = "Everyone"
+	HelpMods     = "Moderators" // only they and the owner see it
 	HelpOwner    = "Owner only" // only the owner sees it
 )
 
@@ -92,8 +96,18 @@ func (b *Bot) Listeners() []bot.EventListener {
 	return out
 }
 
-// Close ends what the features are still doing.
+// Close ends what the features are still doing, and gives the moderation logs a
+// moment to arrive.
 func (b *Bot) Close() {
+	defer func() {
+		logged := make(chan struct{})
+		go func() { b.Logging.Wait(); close(logged) }()
+		select {
+		case <-logged:
+		case <-time.After(3 * time.Second): // launcher/ doesn't wait forever
+			log.Print("Stopped before everything was in the moderation log.")
+		}
+	}()
 	for _, f := range b.features {
 		if f.Stop != nil {
 			f.Stop()
@@ -113,13 +127,16 @@ func (b *Bot) help(c *Ctx) {
 	add(HelpEveryone)
 	for _, f := range b.features {
 		for section, text := range f.Help {
-			if section != HelpOwner {
+			if section != HelpOwner && section != HelpMods {
 				add(section)
 			}
 			lines[section] = append(lines[section], text...)
 		}
 	}
-	if b.IsOwner(c.User.ID) {
+	if b.isMod(c.Guild, c.By) {
+		sections = append(sections, HelpMods)
+	}
+	if c.By.Owner {
 		sections = append(sections, HelpOwner)
 	}
 	e := b.Embed("Type `/` to see every command and its options as you type.").WithTitle("Commands")

@@ -208,6 +208,9 @@
 		"multiplier": 1.5,
 		"on": true,
 		"keep_xp": true,
+		"roles": [
+			"x"
+		],
 		"entry": "x",
 		"match": "x",
 		"link": "x",
@@ -236,6 +239,45 @@
 			"x"
 		],
 		"allow": [
+			"x"
+		],
+		"roles": [
+			{
+				"id": "x",
+				"name": "x",
+				"mods": true,
+				"refused": "x"
+			}
+		],
+		"log": "x",
+		"warnings": [
+			"x"
+		],
+		"members": 7,
+		"rewards": [
+			{
+				"role": "x",
+				"level": 7,
+				"problem": "x"
+			}
+		],
+		"greeting": {
+			"on": true,
+			"channel": "x",
+			"text": "x"
+		},
+		"new_role": "x",
+		"welcome_problems": [
+			"x"
+		],
+		"role_menu": {
+			"channel": "x",
+			"text": "x",
+			"roles": [
+				"x"
+			]
+		},
+		"menu_problems": [
 			"x"
 		]
 	},
@@ -315,14 +357,18 @@
 		"presence",
 		"quit",
 		"rank",
+		"reward",
+		"rolemenu",
 		"save",
 		"search",
 		"server",
 		"serverrank",
 		"servers",
 		"setup",
+		"staff",
 		"start",
 		"stop",
-		"warnings"
+		"warnings",
+		"welcome"
 	]
 }

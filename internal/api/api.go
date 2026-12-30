@@ -58,7 +58,7 @@ var Ops = map[string]Op{
 	"install":    {Access: Local},
 	"quit":       {Access: Local},
 
-	"servers": {Access: Member, Bot: true, Answer: []Named{}},               // the ones you may manage
+	"servers": {Access: Member, Bot: true, Answer: []Named{}},               // the ones you may manage; Note = the song that's playing
 	"music":   {Access: Member, Bot: true, Part: "music", Answer: Player{}}, // Live has it too
 	"player":  {Access: Member, Bot: true, Part: "music"},                   // Action: skip, pause, resume, stop, leave, shuffle, volume, remove
 	"play":    {Access: Member, Bot: true, Part: "music"},                   // Text, Channel ("" = where you are)
@@ -74,26 +74,31 @@ var Ops = map[string]Op{
 	"lockdown":   {Access: Owner, Bot: true, Part: "moderation"},                    // On
 	"filter":     {Access: Owner, Bot: true, Part: "filter"},                        // Action: block, allow, remove; Text
 	"warnings":   {Access: Owner, Bot: true, Part: "filter"},                        // clears User's
+	"staff":      {Access: Owner, Bot: true},                                        // Action: add, remove (Entry = a role's id), log (Channel, "" = off)
+	"reward":     {Access: Owner, Bot: true, Part: "ranking"},                       // Entry = a role's id, Level (0 = not a reward anymore)
+	"welcome":    {Access: Owner, Bot: true, Part: "welcome"},                       // Action: message (On, Channel, Text), role (Entry, "" = none)
+	"rolemenu":   {Access: Owner, Bot: true, Part: "roles"},                         // Action: save (Channel, Text, Roles), remove
 	"blacklist":  {Access: Owner, Bot: true, Part: "music"},                         // Action: list -> []Blocked; add, remove
 }
 
 // Request is the body of most calls. Each op uses a few of these.
 type Request struct {
-	Code       string  `json:"code,omitempty"` // login
-	Guild      string  `json:"guild,omitempty"`
-	User       string  `json:"user,omitempty"`
-	Channel    string  `json:"channel,omitempty"`
-	Action     string  `json:"action,omitempty"`
-	Text       string  `json:"text,omitempty"` // a song, message, word, search or activity
-	Reason     string  `json:"reason,omitempty"`
-	Amount     int     `json:"amount,omitempty"` // also minutes, seconds, a volume or a place in the queue
-	Level      int     `json:"level,omitempty"`
-	XP         int     `json:"xp,omitempty"`
-	Multiplier float64 `json:"multiplier,omitempty"`
-	On         bool    `json:"on,omitempty"`
-	KeepXP     bool    `json:"keep_xp,omitempty"`
+	Code       string   `json:"code,omitempty"` // login
+	Guild      string   `json:"guild,omitempty"`
+	User       string   `json:"user,omitempty"`
+	Channel    string   `json:"channel,omitempty"`
+	Action     string   `json:"action,omitempty"`
+	Text       string   `json:"text,omitempty"` // a song, message, word, search or activity
+	Reason     string   `json:"reason,omitempty"`
+	Amount     int      `json:"amount,omitempty"` // also minutes, seconds, a volume or a place in the queue
+	Level      int      `json:"level,omitempty"`
+	XP         int      `json:"xp,omitempty"`
+	Multiplier float64  `json:"multiplier,omitempty"`
+	On         bool     `json:"on,omitempty"`
+	KeepXP     bool     `json:"keep_xp,omitempty"`
+	Roles      []string `json:"roles,omitempty"` // ids
 	// blacklist
-	Entry    string `json:"entry,omitempty"` // also a preset
+	Entry    string `json:"entry,omitempty"` // also a preset or role
 	Match    string `json:"match,omitempty"` // link, title, title_artist or keyword
 	Link     string `json:"link,omitempty"`  // also a stream
 	MatchURL string `json:"match_url,omitempty"`
@@ -213,6 +218,45 @@ type Server struct {
 	Multiplier float64  `json:"multiplier"`
 	Block      []string `json:"block"` // the filter's own words
 	Allow      []string `json:"allow"`
+	Roles      []Role   `json:"roles"`    // without those of bots
+	Log        string   `json:"log"`      // the moderation log's channel, "" = off
+	Warnings   []string `json:"warnings"` // what's wrong with those two
+
+	Members         int       `json:"members"`
+	Rewards         []Reward  `json:"rewards"`  // lowest level first
+	Greeting        *Greeting `json:"greeting"` // nil = never chosen
+	NewRole         string    `json:"new_role"` // for new members, "" = none
+	WelcomeProblems []string  `json:"welcome_problems"`
+	RoleMenu        *RoleMenu `json:"role_menu"` // nil = none
+	MenuProblems    []string  `json:"menu_problems"`
+}
+
+// Reward is a role people get at a level.
+type Reward struct {
+	Role    string `json:"role"`
+	Level   int64  `json:"level"`
+	Problem string `json:"problem"` // why people don't get it, "" = they do
+}
+
+// Greeting is the message for new members.
+type Greeting struct {
+	On      bool   `json:"on"`
+	Channel string `json:"channel"`
+	Text    string `json:"text"`
+}
+
+// RoleMenu is the message where people pick their roles.
+type RoleMenu struct {
+	Channel string   `json:"channel"`
+	Text    string   `json:"text"`
+	Roles   []string `json:"roles"`
+}
+
+type Role struct {
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	Mods    bool   `json:"mods"`    // whoever has it can moderate
+	Refused string `json:"refused"` // why the bot can't give it to people, "" = it can
 }
 
 type Members struct {
