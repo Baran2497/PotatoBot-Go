@@ -18,6 +18,7 @@ import (
 	"github.com/disgoorg/disgo/bot"
 	"github.com/disgoorg/disgo/cache"
 	"github.com/disgoorg/disgo/discord"
+	"github.com/disgoorg/disgo/gateway"
 	"github.com/disgoorg/disgo/rest"
 	"github.com/disgoorg/snowflake/v2"
 
@@ -98,7 +99,11 @@ func Discord(t *testing.T) (*core.Bot, func() []string) {
 	t.Cleanup(srv.Close)
 	b := core.New(&config.Config{OwnerID: "200000000000000002", Brand: config.Brand{Name: "PotatoBot", Emoji: "🥔", Fact: "Cam Loves Candy"}}, NewDB(t))
 	t.Cleanup(b.Logging.Wait)
-	b.Client = &bot.Client{Caches: c, Rest: rest.New(rest.NewClient("x", rest.WithURL(srv.URL)))}
+	b.Client = &bot.Client{
+		Caches:  c,
+		Rest:    rest.New(rest.NewClient("x", rest.WithURL(srv.URL))),
+		Gateway: gateway.New("x", func(gateway.Gateway, gateway.EventType, int, gateway.EventData) {}), // never connected
+	}
 	c.SetSelfUser(discord.OAuth2User{User: discord.User{ID: Bot, Username: "potato", Bot: true}})
 	for _, g := range []snowflake.ID{Guild, Other} {
 		c.AddGuild(discord.CacheGuild{Guild: discord.Guild{ID: g, Name: "Server " + g.String()[17:], OwnerID: ServerBoss}})

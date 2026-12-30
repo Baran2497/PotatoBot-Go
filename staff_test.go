@@ -48,6 +48,9 @@ func TestWhoMayUseWhat(t *testing.T) {
 		t.Helper()
 		for _, c := range all {
 			got := coretest.Slash(t, b.Bot, calls, by, c)
+			if strings.Contains(got, "Something went wrong") {
+				t.Errorf("/%s by %s crashed", c, who)
+			}
 			refused := strings.Contains(got, "⛔ Only")
 			if refused == slices.Contains(allowed, c) {
 				t.Errorf("/%s by %s: refused = %v", c, who, refused)
