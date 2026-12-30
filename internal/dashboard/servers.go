@@ -3,8 +3,10 @@ package dashboard
 // Members, ranks, moderation and lists: only for the owner.
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -46,8 +48,8 @@ func checkMultiplier(m float64) error {
 	return nil
 }
 
-func (b *Dashboard) controlMod(g snowflake.ID, r api.Request) (any, error) {
-	m := moderation.ModRequest{Action: r.Action, User: core.ParseID(r.User), Reason: r.Reason, Message: strings.TrimSpace(r.Text),
+func (b *Dashboard) controlMod(g snowflake.ID, by core.Actor, r api.Request) (any, error) {
+	m := moderation.ModRequest{By: by, Action: r.Action, User: core.ParseID(r.User), Reason: r.Reason, Message: strings.TrimSpace(r.Text),
 		Minutes: r.Amount, Amount: r.Amount, Seconds: r.Amount}
 	var err error
 	switch r.Action {
@@ -171,7 +173,24 @@ func (b *Dashboard) controlServer(g snowflake.ID) any {
 	for _, c := range chans {
 		list = append(list, c.Named)
 	}
-	return api.Server{Channels: list, Lockdown: s.Lockdown != nil, Multiplier: s.GlobalXPMultiplier,
+	// highest first, like in Discord's settings; and the chosen ones that were deleted, to take them off
+	roles := []api.Role{}
+	known := slices.SortedFunc(b.Client.Caches.Roles(g), func(a, z discord.Role) int { return cmp.Compare(z.Position, a.Position) })
+	for _, role := range known {
+		if role.ID != g && !role.Managed && role.Tags == nil {
+			roles = append(roles, api.Role{ID: role.ID.String(), Name: role.Name, Mods: slices.Contains(s.ModRoles, role.ID)})
+		}
+	}
+	for _, id := range s.ModRoles {
+		if !slices.ContainsFunc(known, func(r discord.Role) bool { return r.ID == id }) {
+			roles = append(roles, api.Role{ID: id.String(), Name: "a deleted role", Mods: true})
+		}
+	}
+	log := ""
+	if s.LogChannel != 0 {
+		log = s.LogChannel.String()
+	}
+	return api.Server{Channels: list, Roles: roles, Log: log, Warnings: b.StaffWarnings(g), Lockdown: s.Lockdown != nil, Multiplier: s.GlobalXPMultiplier,
 		Block: append([]string{}, s.FilterBlock...), Allow: append([]string{}, s.FilterAllow...)}
 }
 

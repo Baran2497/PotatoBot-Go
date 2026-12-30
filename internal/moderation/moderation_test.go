@@ -1,8 +1,6 @@
 package moderation
 
 import (
-	"io"
-	"net/http"
 	"strings"
 	"testing"
 
@@ -72,18 +70,10 @@ func TestModErrorsArePrivate(t *testing.T) {
 
 // refuse lets Discord say no to everything except answers to commands.
 func refuse(b *core.Bot) {
-	real := b.Client.Rest.HTTPClient().Transport
-	if real == nil {
-		real = http.DefaultTransport
-	}
-	b.Client.Rest.HTTPClient().Transport = roundTrip(func(r *http.Request) (*http.Response, error) {
-		if strings.HasPrefix(r.URL.Path, "/webhooks/") {
-			return real.RoundTrip(r)
+	coretest.Answer(b, func(call string) (int, string) {
+		if strings.Contains(call, " /webhooks/") {
+			return 0, ""
 		}
-		return &http.Response{StatusCode: 403, Header: http.Header{}, Request: r, Body: io.NopCloser(strings.NewReader(`{"code":50013,"message":"Missing Permissions"}`))}, nil
+		return 403, `{"code":50013,"message":"Missing Permissions"}`
 	})
 }
-
-type roundTrip func(*http.Request) (*http.Response, error)
-
-func (f roundTrip) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }

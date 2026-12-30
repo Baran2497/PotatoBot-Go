@@ -50,7 +50,7 @@ func TestSlashCommands(t *testing.T) {
 		}
 	}
 	const private = `"flags":64`
-	noOwner := `Only the bot owner can use this command.`
+	noOwner, noMod := `Only the bot owner can use this command.`, `Only moderators and the bot owner can use this command.`
 
 	run(coretest.Member, `Type `, "Owner only", "help")
 	run(coretest.Owner, `Owner only`, "", "help")
@@ -62,8 +62,8 @@ func TestSlashCommands(t *testing.T) {
 	run(coretest.Member, "Top 1/1 ranking:", "lb:", "leaderboard")
 
 	// ranks: owner only, and everyone else is refused before anything happens
-	for _, c := range []string{"rank addxp", "rank resetall", "mod ban", "filter block", "lockdown"} {
-		run(coretest.Member, noOwner, "ANSWER 5", c, "user", alice)
+	for c, no := range map[string]string{"rank addxp": noOwner, "rank resetall": noOwner, "filter block": noOwner, "mod ban": noMod, "lockdown": noMod} {
+		run(coretest.Member, no, "ANSWER 5", c, "user", alice)
 	}
 	run(coretest.Owner, "Added `5` XP to `alice`.", "leveled", "rank addxp", "user", alice, "amount", 5)
 	run(coretest.Owner, "🎉 <@200000000000000003> leveled up to **level 4**!", "leveled down", "rank addlevels", "user", alice, "amount", 3)

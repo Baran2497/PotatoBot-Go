@@ -98,7 +98,8 @@ func demoBot() {
 		people = append(people, api.Person{ID: id, Name: name, Tag: strings.ToLower(name), Bot: name == "Trent", Owner: i == 0, Warnings: int64(i % 3), Rank: api.Rank{Level: int64(40 - 2*i), XP: int64(37 * i % 400), Needed: 400, Multiplier: 1, Position: i + 1}})
 	}
 	bans := []api.Named{{ID: "9", Name: "Spammer", Note: "Sent links to everyone"}}
-	server := api.Server{Channels: []api.Named{{ID: "1", Name: "general"}, {ID: "2", Name: "music"}, {ID: "3", Name: "Gaming", Note: "voice"}}, Multiplier: 1, Block: []string{"potatohater"}, Allow: []string{"scunthorpe"}}
+	server := api.Server{Channels: []api.Named{{ID: "1", Name: "general"}, {ID: "2", Name: "music"}, {ID: "3", Name: "Gaming", Note: "voice"}}, Multiplier: 1, Block: []string{"potatohater"}, Allow: []string{"scunthorpe"},
+		Roles: []api.Role{{ID: "1", Name: "Admins"}, {ID: "2", Name: "Moderators", Mods: true}, {ID: "3", Name: "A role with a very long name that doesn't fit on one line of a phone"}}}
 	blocked := []api.Blocked{{ID: "1", Match: "title_artist", Title: "Baby Shark", Artist: "Pinkfong", Platform: "Any", Reason: "Please, no", Added: time.Now()}}
 	now := api.PresenceNow{Active: &api.Activity{Kind: "watching", Text: "over 1,234 members"}, Status: "online", Values: map[string]string{"members": "1,234", "servers": "2", "ping": "42"}}
 
@@ -199,6 +200,19 @@ func demoBot() {
 			data = bans
 		case "lockdown":
 			server.Lockdown = r.On
+		case "staff":
+			server.Roles = slices.Clone(server.Roles)
+			for i := range server.Roles {
+				if role := &server.Roles[i]; role.ID == r.Entry {
+					role.Mods = r.Action == "add"
+				}
+			}
+			if r.Action == "log" {
+				server.Log, server.Warnings = r.Channel, nil
+				if r.Channel == "1" {
+					server.Warnings = []string{"Everyone in the server can read the log channel. Make it private."}
+				}
+			}
 		case "filter":
 			keep := func(w string) bool { return w == r.Text }
 			server.Block, server.Allow = slices.DeleteFunc(slices.Clone(server.Block), keep), slices.DeleteFunc(slices.Clone(server.Allow), keep)

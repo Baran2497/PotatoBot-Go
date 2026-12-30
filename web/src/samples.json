@@ -237,6 +237,17 @@
 		],
 		"allow": [
 			"x"
+		],
+		"roles": [
+			{
+				"id": "x",
+				"name": "x",
+				"mods": true
+			}
+		],
+		"log": "x",
+		"warnings": [
+			"x"
 		]
 	},
 	"Setup": {
@@ -321,6 +332,7 @@
 		"serverrank",
 		"servers",
 		"setup",
+		"staff",
 		"start",
 		"stop",
 		"warnings"

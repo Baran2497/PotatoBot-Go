@@ -191,6 +191,12 @@ func (b *Dashboard) control(e api.Envelope) (any, error) {
 	if _, ok := b.Client.Caches.Guild(g); !ok || g == 0 || !allowed(g) {
 		return nil, errors.New("the bot isn't in that server, or you aren't") // the same for both: strangers don't need to know
 	}
+	// who the log says it was; they don't have to be in the server
+	by := core.Actor{Owner: e.Owner}
+	by.User.ID = user
+	if m, ok := b.Client.Caches.Member(g, user); ok {
+		by.Member = m
+	}
 	switch e.Op {
 	case "music":
 		return b.controlMusic(g, user, e), nil
@@ -211,7 +217,7 @@ func (b *Dashboard) control(e api.Envelope) (any, error) {
 	case "bans":
 		return b.controlBans(g)
 	case "mod":
-		return b.controlMod(g, r)
+		return b.controlMod(g, by, r)
 	case "rank":
 		return b.controlRank(g, r)
 	case "serverrank":
@@ -229,25 +235,28 @@ func (b *Dashboard) control(e api.Envelope) (any, error) {
 		if u == 0 {
 			return nil, errors.New("pick a member first")
 		}
-		b.DB.SetWarnings(uint64(g), uint64(u), 0)
+		if err := b.ClearWarnings(g, by, discord.User{ID: u}); err != nil {
+			return nil, err
+		}
 		return api.Reply{Text: fmt.Sprintf("Cleared the swear warnings of <@%d>.", u)}, nil
 	case "lockdown":
-		return textOr(b.controlLockdown(g, r.On))
+		return textOr(b.controlLockdown(g, by, r.On))
+	case "staff":
+		if r.Action == "log" {
+			r.Entry = r.Channel
+		}
+		return textOr(b.SetStaff(g, by, r.Action, core.ParseID(r.Entry)))
 	case "filter":
 		if r.Action != "block" && r.Action != "allow" && r.Action != "remove" {
 			return nil, errors.New("unknown action")
 		}
-		return textOr(b.FilterWord(g, r.Action, core.Truncate(r.Text, 100)))
+		return textOr(b.FilterWord(g, by, r.Action, core.Truncate(r.Text, 100)))
 	}
 	return nil, errors.New("unknown request")
 }
 
-func (b *Dashboard) controlLockdown(g snowflake.ID, on bool) (string, error) {
-	owner := snowflake.ID(b.Cfg.Owner())
-	if _, ok := b.Client.Caches.Member(g, owner); !ok {
-		owner = 0
-	}
-	failed, err := b.SetLockdown(g, owner, on)
+func (b *Dashboard) controlLockdown(g snowflake.ID, by core.Actor, on bool) (string, error) {
+	failed, err := b.SetLockdown(g, by, on)
 	if err != nil {
 		return "", err
 	}

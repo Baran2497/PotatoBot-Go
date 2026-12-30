@@ -74,6 +74,7 @@ var Ops = map[string]Op{
 	"lockdown":   {Access: Owner, Bot: true, Part: "moderation"},                    // On
 	"filter":     {Access: Owner, Bot: true, Part: "filter"},                        // Action: block, allow, remove; Text
 	"warnings":   {Access: Owner, Bot: true, Part: "filter"},                        // clears User's
+	"staff":      {Access: Owner, Bot: true},                                        // Action: add, remove (Entry = a role's id), log (Channel, "" = off)
 	"blacklist":  {Access: Owner, Bot: true, Part: "music"},                         // Action: list -> []Blocked; add, remove
 }
 
@@ -93,7 +94,7 @@ type Request struct {
 	On         bool    `json:"on,omitempty"`
 	KeepXP     bool    `json:"keep_xp,omitempty"`
 	// blacklist
-	Entry    string `json:"entry,omitempty"` // also a preset
+	Entry    string `json:"entry,omitempty"` // also a preset or role
 	Match    string `json:"match,omitempty"` // link, title, title_artist or keyword
 	Link     string `json:"link,omitempty"`  // also a stream
 	MatchURL string `json:"match_url,omitempty"`
@@ -213,6 +214,15 @@ type Server struct {
 	Multiplier float64  `json:"multiplier"`
 	Block      []string `json:"block"` // the filter's own words
 	Allow      []string `json:"allow"`
+	Roles      []Role   `json:"roles"`    // that can be made moderators
+	Log        string   `json:"log"`      // the moderation log's channel, "" = off
+	Warnings   []string `json:"warnings"` // what's wrong with those two
+}
+
+type Role struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	Mods bool   `json:"mods"` // whoever has it can moderate
 }
 
 type Members struct {

@@ -44,6 +44,7 @@ ops! {
     SERVERRANK = "serverrank",
     SERVERS = "servers",
     SETUP = "setup",
+    STAFF = "staff",
     START = "start",
     STOP = "stop",
     WARNINGS = "warnings",
@@ -203,6 +204,19 @@ pub struct Server {
     pub block: Vec<String>,
     #[serde(deserialize_with = "or_empty")]
     pub allow: Vec<String>,
+    #[serde(deserialize_with = "or_empty")]
+    pub roles: Vec<Role>,
+    pub log: String,
+    #[serde(deserialize_with = "or_empty")]
+    pub warnings: Vec<String>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, serde(deny_unknown_fields))]
+pub struct Role {
+    pub id: String,
+    pub name: String,
+    pub mods: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
