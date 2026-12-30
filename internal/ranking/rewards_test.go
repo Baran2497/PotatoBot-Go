@@ -76,6 +76,15 @@ func TestRewards(t *testing.T) {
 		t.Errorf("after an edit: %v", got)
 	}
 
+	// risky when it's chosen, or later: people already have the level then
+	coretest.AddRole(plain, 740, "Helpers", 1, discord.PermissionKickMembers)
+	set(740, 2, "I can't give people **Helpers**")
+	coretest.AddRole(plain, 702, "Two", 1, discord.PermissionBanMembers)
+	if got := say(2, 0); strings.Contains(got, "/roles/") {
+		t.Errorf("a role that became risky: %s", got)
+	}
+	coretest.AddRole(plain, 702, "Two", 1, 0)
+
 	// what Discord refuses isn't tried again with every message
 	tries := 0
 	coretest.Answer(plain, func(call string) (int, string) {
