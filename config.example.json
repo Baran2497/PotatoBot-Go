@@ -20,6 +20,7 @@
         "moderation": true,
         "welcome": true,
         "roles": true,
+        "reminders": true,
         "dashboard": true,
         "example": false
     },

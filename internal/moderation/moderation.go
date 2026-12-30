@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/disgoorg/disgo/bot"
 	"github.com/disgoorg/disgo/discord"
 	"github.com/disgoorg/disgo/rest"
 	"github.com/disgoorg/omit"
@@ -49,13 +50,14 @@ func (b *Moderation) Feature() core.Feature {
 				core.Sub("purge", "Delete recent messages in this channel", core.OptInt("amount", "How many (1-100)", true, 1, 100)),
 				core.Sub("slowmode", "Set slowmode (0 = off)", core.OptInt("seconds", "0 to 21600", true, 0, 21600), core.OptChannel("channel", "Which channel (default: this one)")),
 				core.Sub("lock", "Stop everyone from typing in a channel", core.OptChannel("channel", "Which channel (default: this one)")),
-				core.Sub("unlock", "Let everyone type in a channel again", core.OptChannel("channel", "Which channel (default: this one)")),
+				core.Sub("unlock", "Undo /mod lock in a channel", core.OptChannel("channel", "Which channel (default: this one)")),
 				core.Sub("warn", "Warn a member. It's saved, but doesn't punish them", who, core.OptStr("reason", "Why", true)),
 				core.Sub("history", "Show someone's warnings", who),
 				core.Sub("unwarn", "Remove a warning", who, core.OptInt("number", "Its number in /mod history", true, 1, 0)),
 				core.Sub("say", "Make the bot say something"+core.OwnerTag, core.OptStr("message", "What to say", true), core.OptChannel("channel", "Where (default: this channel)")),
 			),
 		},
+		Events: []bot.EventListener{bot.NewListenerFunc(b.forgetLock)},
 		Help: map[string][]string{
 			core.HelpMods: {
 				"`/lockdown on|off` — stop everyone typing anywhere",
@@ -474,28 +476,19 @@ func (b *Moderation) Mod(g snowflake.ID, r ModRequest) (string, error) {
 		return done("🐢 Slowmode off", fmt.Sprintf("Slowmode off in <#%d>.", ch))
 
 	case "lock", "unlock":
-		gc, ok := b.Client.Caches.Channel(ch)
-		if !ok { // without its current permissions we'd overwrite them
-			return "", errors.New("I can only lock channels, not threads. Pick one with the `channel` option.")
-		}
-		cur, _ := gc.PermissionOverwrites().Role(g)
-		allow, deny := cur.Allow.Remove(discord.PermissionSendMessages), cur.Deny.Remove(discord.PermissionSendMessages)
-		if r.Action == "lock" {
-			deny = deny.Add(discord.PermissionSendMessages)
-		}
-		var err error
-		if allow == 0 && deny == 0 {
-			if err = b.Client.Rest.DeletePermissionOverwrite(ch, g, r.By.Why("")); alreadyGone(err) {
-				err = nil
-			}
-		} else {
-			err = b.setOverwrite(ch, g, false, allow, deny, r.By.Why(""))
-		}
+		readOnly, err := b.setLock(g, ch, r)
 		if err != nil {
-			return "", errors.New(noPerm)
+			return "", err
 		}
-		if r.Action == "lock" {
+		switch {
+		case r.Action == "lock":
 			return done("🔒 Channel locked", fmt.Sprintf("🔒 Locked <#%d>.", ch))
+		case readOnly:
+			text := fmt.Sprintf("🔓 <#%d> is as it was before `/mod lock`: read-only.", ch)
+			if r.By.Owner {
+				text += " Unlock it once more to let everyone type."
+			}
+			return done("🔓 Channel lock removed, still read-only", text)
 		}
 		return done("🔓 Channel unlocked", fmt.Sprintf("🔓 Unlocked <#%d>.", ch))
 

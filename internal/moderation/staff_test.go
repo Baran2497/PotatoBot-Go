@@ -116,7 +116,12 @@ func TestActionsAreLogged(t *testing.T) {
 		b.Use(New(b).Feature())
 		coretest.AddModerator(b)
 		coretest.AddChannel(t, b, coretest.Guild, coretest.Channel, "general", "")
-		b.DB.UpdateSettings(coretest.Guild, func(s *storage.GuildSettings) { s.LogChannel = logs })
+		again := func() {
+			b.DB.UpdateSettings(coretest.Guild, func(s *storage.GuildSettings) {
+				s.LogChannel, s.Lockdown, s.Locked = logs, nil, map[snowflake.ID]string{coretest.Channel: ""}
+			})
+		}
+		again()
 		by, name := snowflake.ID(coretest.Moderator), "mona"
 		if command == "mod say" {
 			by, name = coretest.Owner, "boss"
@@ -162,7 +167,7 @@ func TestActionsAreLogged(t *testing.T) {
 
 		// without the log it's the same
 		coretest.AddChannel(t, b, coretest.Guild, coretest.Channel, "general", "")
-		b.DB.UpdateSettings(coretest.Guild, func(s *storage.GuildSettings) { s.Lockdown = nil })
+		again()
 		coretest.Answer(b, func(call string) (int, string) {
 			if call == post {
 				return 403, `{"code":50001,"message":"Missing Access"}`
@@ -172,7 +177,7 @@ func TestActionsAreLogged(t *testing.T) {
 		if again := coretest.Slash(t, b, calls, by, command, c.opts...); strings.Contains(again, "❌") || strings.Count(again, "\n") != strings.Count(got, "\n")-1 {
 			t.Errorf("/%s with a broken log:\n%s\nnot\n%s", command, again, got)
 		}
-		b.DB.UpdateSettings(coretest.Guild, func(s *storage.GuildSettings) { s.Lockdown = nil })
+		again()
 		logged := false
 		coretest.Answer(b, func(call string) (int, string) { // Discord lets the bot look, but not do anything
 			if logged = logged || call == post; call == post || strings.HasPrefix(call, "GET ") || strings.Contains(call, " /webhooks/") {

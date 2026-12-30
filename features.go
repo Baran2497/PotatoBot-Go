@@ -8,6 +8,7 @@ import (
 	"potatobot/internal/moderation"
 	"potatobot/internal/music"
 	"potatobot/internal/ranking"
+	"potatobot/internal/reminders"
 	"potatobot/internal/rolemenu"
 	"potatobot/internal/welcome"
 )
@@ -30,6 +31,7 @@ func newFeatures(b *core.Bot) (*dashboard.Dashboard, []core.Feature) {
 		music.Feature(),
 		welcome.Feature(),
 		rolemenu.Feature(),
+		reminders.New(b).Feature(),
 		dashboard.Feature(),
 		example.New(b).Feature(),
 	}

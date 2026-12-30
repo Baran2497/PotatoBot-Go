@@ -37,6 +37,7 @@ const (
 	ModRole    = 600000000000000001
 	Channel    = 300000000000000001
 	FarChannel = 300000000000000002 // a channel in the other server
+	DM         = 300000000000000009 // everyone's private messages
 )
 
 func NewDB(t testing.TB) *storage.DB {
@@ -75,6 +76,8 @@ func Discord(t *testing.T) (*core.Bot, func() []string) {
 			g, _ := c.Guild(id(r))
 			j, _ := json.Marshal(discord.RestGuild{Guild: g.Guild, Roles: slices.Collect(c.Roles(g.ID))})
 			_, _ = w.Write(j)
+		case r.URL.Path == "/users/@me/channels":
+			fmt.Fprintf(w, `{"id":"%d","type":1}`, DM)
 		case strings.HasPrefix(r.URL.Path, "/users/"):
 			fmt.Fprintf(w, `{"id":"%d","username":"looked_up"}`, id(r))
 		case strings.HasSuffix(r.URL.Path, "/members"):

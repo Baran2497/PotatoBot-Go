@@ -46,6 +46,10 @@ type GuildSettings struct {
 	FilterAllow        []string  `json:"filterAllow"`
 	Lockdown           *Lockdown `json:"lockdown"`
 
+	// Channels locked with /mod lock: whether @everyone's Send Messages there was
+	// "allow", "deny" or "" (neither) before.
+	Locked map[snowflake.ID]string `json:"locked"`
+
 	ModRoles   []snowflake.ID `json:"modRoles"`   // who may moderate, besides the bot's owner
 	LogChannel snowflake.ID   `json:"logChannel"` // where that's logged, 0 = nowhere
 
@@ -112,6 +116,7 @@ func Open(path string) (*DB, error) {
 		"CREATE TABLE IF NOT EXISTS blacklist (key TEXT PRIMARY KEY, value TEXT)",
 		"CREATE TABLE IF NOT EXISTS playlists (key TEXT PRIMARY KEY, value TEXT)",
 		"CREATE TABLE IF NOT EXISTS modwarnings (key TEXT PRIMARY KEY, value TEXT)",
+		"CREATE TABLE IF NOT EXISTS reminders (key TEXT PRIMARY KEY, value TEXT)",
 	} {
 		if _, err := conn.Exec(q); err != nil {
 			return nil, err

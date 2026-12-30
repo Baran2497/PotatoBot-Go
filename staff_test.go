@@ -16,7 +16,7 @@ import (
 // Every command and subcommand, by everyone. A new one that isn't in these lists
 // must be for the owner only.
 func TestWhoMayUseWhat(t *testing.T) {
-	everyone := strings.Split("help ping facts level leaderboard play pause resume skip stop leave queue nowplaying shuffle remove volume panel,rank view,playlist save,playlist play,playlist list,playlist delete", ",")
+	everyone := strings.Split("help ping facts level leaderboard play pause resume skip stop leave queue nowplaying shuffle remove volume panel,rank view,playlist save,playlist play,playlist list,playlist delete,remind me,remind list,remind delete", ",")
 	everyone = append(strings.Fields(everyone[0]), everyone[1:]...)
 	moderators := []string{"lockdown", "mod kick", "mod ban", "mod unban", "mod timeout", "mod untimeout", "mod purge", "mod slowmode", "mod lock", "mod unlock", "mod warn", "mod history", "mod unwarn",
 		"filter warnings", "filter clearwarnings"}
