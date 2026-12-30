@@ -9,9 +9,27 @@ import (
 	"net/netip"
 	"net/url"
 	"strings"
+	"sync/atomic"
 	"syscall"
 	"testing"
 )
+
+// fakeCheck takes the place of checkAddress while a test has one. Tests can't
+// change checkAddress itself: the guard may still be opening a spare connection
+// in the background after the request that wanted it is done.
+var (
+	fakeCheck atomic.Pointer[func(network, address string, c syscall.RawConn) error]
+	realCheck = checkAddress
+)
+
+func init() {
+	checkAddress = func(network, address string, c syscall.RawConn) error {
+		if fake := fakeCheck.Load(); fake != nil {
+			return (*fake)(network, address, c)
+		}
+		return realCheck(network, address, c)
+	}
+}
 
 func TestPrivateIP(t *testing.T) {
 	old := ownAddrs
@@ -69,14 +87,14 @@ func TestGuard(t *testing.T) {
 		}
 	}
 	// pretend the first site is on the internet
-	old := checkAddress
-	defer func() { checkAddress = old }()
-	checkAddress = func(network, address string, c syscall.RawConn) error {
+	defer fakeCheck.Store(nil)
+	onlyPublic := func(network, address string, c syscall.RawConn) error {
 		if address == public.Listener.Addr().String() {
 			return nil
 		}
-		return old(network, address, c)
+		return realCheck(network, address, c)
 	}
+	fakeCheck.Store(&onlyPublic)
 	if got := get(public.URL + "/song"); got != "music" {
 		t.Errorf("a public site: %s", got)
 	}
@@ -86,7 +104,8 @@ func TestGuard(t *testing.T) {
 		}
 	}
 	// and encrypted connections
-	checkAddress = func(string, string, syscall.RawConn) error { return nil }
+	allow := func(string, string, syscall.RawConn) error { return nil }
+	fakeCheck.Store(&allow)
 	if got := get(secretTLS.URL); got != "router password" {
 		t.Errorf("https through the guard: %s", got)
 	}

@@ -226,12 +226,12 @@ func TestPrepareRefused(t *testing.T) {
 		}
 	}))
 	defer site.Close()
-	old := checkAddress
-	defer func() { checkAddress = old }()
-	checkAddress = func(string, string, syscall.RawConn) error { return nil }
+	defer fakeCheck.Store(nil)
+	allow := func(string, string, syscall.RawConn) error { return nil }
+	fakeCheck.Store(&allow)
 
 	b, p, _ := fakeMusic(t, nil)
-	defer b.songs.close() // before checkAddress changes back
+	defer b.songs.close() // before the real check is back
 	var asked atomic.Int32
 	b.songs.ytdlp = func(_ context.Context, target string, _ int) ([]*TrackInfo, error) {
 		s := track("Song", "X", target)

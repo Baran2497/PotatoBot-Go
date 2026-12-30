@@ -214,8 +214,7 @@ func TestStreamAddress(t *testing.T) {
 	})
 	srv := httptest.NewServer(site)
 	defer srv.Close()
-	old := checkAddress
-	defer func() { checkAddress = old }()
+	defer fakeCheck.Store(nil)
 	allow := func(string, string, syscall.RawConn) error { return nil }
 
 	play := func(first, second string) (*Stream, [][]byte) {
@@ -236,7 +235,7 @@ func TestStreamAddress(t *testing.T) {
 		return bytes.Equal(bytes.Join(got, nil), bytes.Join(want, nil)) && len(got) == len(want)
 	}
 
-	checkAddress = allow
+	fakeCheck.Store(&allow)
 	if s, got := play("/song", ""); !same(got) || s.Err != nil {
 		t.Errorf("%d packets, want the %d original ones; %v", len(got), len(want), s.Err)
 	}
@@ -255,7 +254,7 @@ func TestStreamAddress(t *testing.T) {
 		t.Errorf("through yt-dlp: %d packets", len(got))
 	}
 	// a stream address on this computer is never opened
-	checkAddress = old
+	fakeCheck.Store(nil)
 	srv = httptest.NewServer(site) // no connection to it is open yet
 	defer srv.Close()
 	mu.Lock()
