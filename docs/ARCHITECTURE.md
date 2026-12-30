@@ -14,13 +14,16 @@ of JSON for each request. So the dashboard also works while the bot is off, and 
 |---|---|
 | `main.go` | the bot: connects to Discord and starts everything |
 | `features.go` | **the list of all features**: add or remove one here |
-| `internal/core` | what every feature builds on: the bot, slash commands, help, names, embeds, who may moderate whom (`staff.go`) and the moderation log (`modlog.go`) |
+| `internal/core` | what every feature builds on: the bot, slash commands, help, names, embeds, who may moderate whom (`staff.go`), which roles the bot may give (`roles.go`) and the moderation log (`modlog.go`) |
 | `internal/config` | reads `config.json`; the feature switches and the branding |
-| `internal/storage` | the database (`data/enmap.sqlite`): ranks, warnings, server settings |
-| `internal/music` | `/play` and the player: finds songs (`lookup.go`), turns them into sound (`audio.go`), blocks links into your home network (`guard.go`) and blacklisted songs (`blacklist.go`) |
-| `internal/ranking` | XP, levels, cards, leaderboard |
+| `internal/storage` | the database (`data/enmap.sqlite`): ranks, warnings, server settings, and its daily copies (`backup.go`) |
+| `internal/music` | `/play` and the player: finds songs (`lookup.go`), turns them into sound (`audio.go`), blocks links into your home network (`guard.go`) and blacklisted songs (`blacklist.go`), and keeps playlists (`playlists.go`) |
+| `internal/ranking` | XP, levels, cards, leaderboard, roles for levels (`rewards.go`) |
 | `internal/filter` | the swear filter and its word list (contains slurs) |
 | `internal/moderation` | `/mod` and `/lockdown` |
+| `internal/welcome` | the message and the role for new members |
+| `internal/rolemenu` | the message where people pick their roles |
+| `internal/reminders` | `/remind` |
 | `internal/presence` | the bot's status: settings, and `live/`, which sends them to Discord |
 | `internal/example` | a small feature to copy, [explained here](add-a-feature.md) |
 | `internal/dashboard` | the bot's answers to the dashboard, and `/panel` |

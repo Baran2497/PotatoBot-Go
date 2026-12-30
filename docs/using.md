@@ -13,6 +13,8 @@ Everything is a slash command: type `/` in Discord to see them all.
 | `/play <song or link>` | play or queue a song |
 | `/pause` `/resume` `/skip` `/stop` `/leave` | control the music |
 | `/queue` `/nowplaying` `/shuffle` `/remove` `/volume` | manage the queue and volume |
+| `/playlist save` `play` `list` `delete` | keep the queue and play it again later, [see below](#playlists) |
+| `/remind me <when> <text>`, `/remind list` `delete` | a message from the bot later, [see below](#reminders) |
 | `/panel` | your private link to the [dashboard](dashboard.md) |
 | `/help` `/ping` `/facts` | list the commands, check the bot is working, a fun fact |
 
@@ -21,7 +23,8 @@ Everything is a slash command: type `/` in Discord to see them all.
 | command | what it does |
 | --- | --- |
 | `/mod kick` `ban` `unban` `timeout` `untimeout` | moderate a member |
-| `/mod purge` `slowmode` `lock` `unlock` | clean up or quiet down a channel |
+| `/mod warn` `history` `unwarn` | give a member a warning, see all of them, or remove one, [see below](#warnings) |
+| `/mod purge` `slowmode` `lock` `unlock` | clean up or quiet down a channel. `unlock` undoes `lock` |
 | `/lockdown on` / `off` | stop everyone except the owner, admins and whoever started it (where they could type before) from typing, then restore the old permissions |
 | `/filter warnings` `clearwarnings` | see or clear someone's swear warnings |
 
@@ -57,10 +60,22 @@ What moderators **can't** do:
 - Kick, ban, time out, or clear the warnings of: themselves, the bot, you, the server's owner, administrators, other
   moderators, or anyone whose highest role isn't below their own.
 - Change a channel they can't see, or empty, lock or slow down the log channel.
+- Open a channel that's read-only on purpose, like your announcements. `/mod unlock` only works for them after
+  `/mod lock`, and puts back what the channel had before. You can unlock every channel.
 - Use the owner's commands, or do more on the dashboard than other members.
 
 The bot checks this every time, so someone who loses the role can't moderate from that moment on. The swear filter
 applies to moderators too.
+
+### Warnings
+
+`/mod warn` saves a warning with the reason, the date and who gave it. `/mod history` shows someone's warnings, only to
+whoever asks, and `/mod unwarn` removes one by its number.
+
+- These warnings **never punish anyone by themselves**. The swear filter counts its own warnings separately;
+  `/mod history` shows that number too.
+- Each person can have 50 in each server. After that, remove an old one first.
+- The bot doesn't send the person a private message. They see the answer in the channel.
 
 ### Moderation log
 
@@ -81,6 +96,16 @@ are starred out, and words you block or allow are hidden until someone clicks on
   quieter music it's better to lower the bot's User Volume in Discord.
 - **Spotify:** the bot reads the song names from Spotify and plays the matching YouTube upload. Now and then that's
   a cover.
+
+### Playlists
+
+Play some songs, then type `/playlist save` and a name. That saves the current song and the queue. `/playlist play`
+adds them to the queue again, in every server with this bot.
+
+- Your playlists are yours: nobody else can see, play or delete them.
+- You can have 20, with up to 100 songs each. The bot tells you if songs were left out.
+- Saving under a name you already have replaces the old one.
+- Playing one works like `/play`: blocked songs are left out, and a song that doesn't work anymore is skipped.
 
 ### Blocking songs
 
@@ -110,6 +135,15 @@ pages.
   new level is lowered to the most that does.
 - Changes only count in the selected server and aren't announced in Discord.
 
+### Roles for levels
+
+On the dashboard's **Ranking** page, choose a role and the level people need for it. Whoever reaches the level gets the
+role, and the level-up message names it.
+
+- People who are already high enough get it with their next message that earns XP.
+- Roles are never taken away, also not when the level goes down.
+- A server can have 25. The bot can only give [certain roles](#roles-the-bot-gives).
+
 ## Swear filter
 
 A message with a swear word is deleted and posted again with the word starred out, and its author gets a warning. By
@@ -135,9 +169,64 @@ numbers and are kept up to date:
 you change it (at least 10 seconds). Discord allows 5 changes in 20 seconds; if you're faster, the bot waits and
 then sends the newest one.
 
-## Welcome messages
+## New members
 
-If your server has a text channel called `member-log`, the bot greets new members there.
+On the dashboard's **Welcome** page:
+
+- **Welcome message:** choose the channel and the text. `{user}` pings the new member, `{server}` is the server's name and
+  `{members}` how many members it has. The page shows how it will look.
+- **Role for new members:** everyone who joins gets it. If your server has rules to accept, they get it after that.
+
+If you haven't chosen a message, the bot greets people in a text channel called `member-log`, if there is one.
+
+## Pick-your-own roles
+
+Also on the **Welcome** page: choose a channel, a text and up to 25 roles, and the bot posts a message with a button for
+each. People press a button to get the role, and again to remove it. If you change the list, the message changes too.
+
+## Roles the bot gives
+
+This is for level roles, the role for new members and pick-your-own roles.
+
+**The bot's own role must be above the roles it gives.** In Discord: Server Settings → Roles, and drag the bot's role
+up. It also needs the **Manage Roles** permission.
+
+The bot never gives anyone:
+
+- a moderator role you chose for the bot
+- a role that can moderate or manage things, like Kick Members, Manage Messages or Administrator, also if it's only in
+  one channel
+- a role that belongs to a bot, Nitro boosting or another integration
+
+It checks this when you choose a role, and again every time before giving it. If you give a role such a right later, the
+bot stops giving it, and the dashboard says why.
+
+## Reminders
+
+`/remind me when:2h text:Take out the pizza`. Times are minutes, hours and days, like `10m`, `2h`, `3d` or `1d12h`, up to
+365 days. Only you see your reminders.
+
+- The bot sends you a private message. If you don't accept those, it posts in the channel where you made the reminder
+  and pings only you, but only if you can still see that channel. **Others can read it there.**
+- They survive a restart. If the bot was off at that time, you get the reminder when it's back.
+- You can have 10 at a time.
+
+## Backups
+
+While the bot runs, it copies its database into `data/backups` once a day: ranks, warnings, playlists, reminders and
+every server's settings. It keeps the newest 7, and checks a new copy before it deletes an old one. Only your account on
+the computer can read them (macOS and Linux). `config.json` isn't in there, so keep a copy of your token elsewhere.
+
+**To go back to one:**
+
+1. Stop the bot, and close the start window.
+2. In `data`, move `enmap.sqlite` somewhere safe. If there are `enmap.sqlite-wal` and `enmap.sqlite-shm`, move them
+   too: they belong to the old database and would damage the restored one.
+3. Copy the backup you want from `data/backups` into `data` and name it `enmap.sqlite`. The names have the date and time
+   in UTC.
+4. Start the bot.
+
+The backups are on the same disk as the bot. Copy one somewhere else now and then.
 
 ## Problems?
 
@@ -150,6 +239,7 @@ If your server has a text channel called `member-log`, the bot greets new member
 | Windows: antivirus blocks `potatobot.exe` | it was just built on your PC, so antivirus programs don't know it; allow it if you trust the code |
 | "Only the bot owner can use this command" | `OWNER_ID` must be **your** user ID, not the bot's; then restart |
 | "Only moderators and the bot owner can use this command" | their role isn't chosen yet: `/staff show` lists the ones that are |
+| People don't get a role | the dashboard says why, on the page where you chose it. Mostly the bot's role is [too low](#roles-the-bot-gives) |
 | Nothing shows up in the log | `/staff show` says what's wrong with the channel |
 | Songs stop playing | YouTube changed something: update the programs in the dashboard's settings, or run the installer again |
 | "I can't do that" on moderation commands | move the bot's role higher, and check its permissions |

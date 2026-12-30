@@ -17,7 +17,7 @@ Nobody has a password. There are three ways in:
 | | members | owner | owner, at the bot's computer |
 |---|---|---|---|
 | see and control the music, in servers they're in | ✓ | ✓ | ✓ |
-| members, moderation, ranks, filter, song blacklist, presence | | ✓ | ✓ |
+| members, moderation, ranks, roles, welcome message, filter, song blacklist, presence | | ✓ | ✓ |
 | settings, log, start and stop the bot | | ✓ | ✓ |
 | change the token or the owner, install programs, close everything | | | ✓ |
 
@@ -34,6 +34,17 @@ does too.
 On the **Moderation** page, the card **Moderators and log** has the roles that can moderate the selected server, and the
 channel where that's logged. It's the same as [`/staff`](using.md#moderators) in Discord, and it shows what's wrong, for
 example when everyone can read the log channel. What you do on the dashboard is logged there too.
+
+## Roles and the welcome message
+
+You set these up for each server, and only here:
+
+- **Ranking** page: [roles for reaching a level](using.md#roles-for-levels).
+- **Welcome** page: the [welcome message and the role for new members](using.md#new-members), and the message where people
+  [pick their own roles](using.md#pick-your-own-roles).
+
+The bot's role must be **above** the roles it gives. Roles it can't give are refused with the reason, and if something is
+wrong later, the page says so. Changes are written in the moderation log.
 
 ## From the internet
 
