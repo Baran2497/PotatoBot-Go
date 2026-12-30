@@ -5,7 +5,8 @@ ENV HOME=/bot
 RUN apt-get update && apt-get install -y --no-install-recommends libopus-dev pkg-config unzip
 WORKDIR /src
 COPY go.mod go.sum ./
-RUN go mod download && sh "$(go list -m -f '{{.Dir}}' github.com/disgoorg/godave)/scripts/libdave_install.sh" v1.1.0 \
+# the script stops without a SHELL, which isn't set while an image is built
+RUN go mod download && SHELL=/bin/sh sh "$(go list -m -f '{{.Dir}}' github.com/disgoorg/godave)/scripts/libdave_install.sh" v1.1.0 \
  && sha256sum /bot/.local/lib/libdave.so | grep -E '^(04a0bfcf20b44b52bfb3585816495cabdb70d1a525317336c9533e5bbc07a229|5451079cc0a297fea98ae13a622f814b8c40b01361f00c369a8cc4743a6ff45e) ' # x86, ARM
 COPY . .
 RUN PKG_CONFIG_PATH=/bot/.local/lib/pkgconfig go build -tags nolibopusfile -trimpath -ldflags "-s -w" -o /out/potatobot . \
