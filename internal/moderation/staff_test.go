@@ -50,6 +50,29 @@ func TestHiddenChannels(t *testing.T) {
 	}
 }
 
+// Moderators can't remove what the log says about them, or stop it.
+func TestLogChannelIsProtected(t *testing.T) {
+	b, calls := coretest.Discord(t)
+	b.Use(New(b).Feature())
+	coretest.AddModerator(b)
+	coretest.AddChannel(t, b, coretest.Guild, coretest.Channel, "general", "")
+	b.DB.UpdateSettings(coretest.Guild, func(s *storage.GuildSettings) { s.LogChannel = coretest.Channel })
+	for _, c := range []string{"purge", "slowmode", "lock", "unlock"} {
+		opts := []any{"amount", 3, "seconds", 5}
+		if got := coretest.Slash(t, b, calls, coretest.Moderator, "mod "+c, opts...); !strings.Contains(got, "in the log channel") || strings.Contains(got, "/channels/") {
+			t.Errorf("/mod %s by a moderator:\n%s", c, got)
+		}
+		if got := coretest.Slash(t, b, calls, coretest.Owner, "mod "+c, opts...); !strings.Contains(got, "/channels/") {
+			t.Errorf("/mod %s by the owner:\n%s", c, got)
+		}
+	}
+	// nor write something with a link as the bot
+	got := coretest.Slash(t, b, calls, coretest.Moderator, "mod kick", "user", snowflake.ID(coretest.Member), "reason", "[prize](https://x.test)")
+	if strings.Contains(got, "[prize](") || !strings.Contains(got, `\\[prize\\]\\(`) {
+		t.Errorf("a link in the answer:\n%s", got)
+	}
+}
+
 // The commands that take a member ask Target first.
 func TestModeratorsAndTargets(t *testing.T) {
 	b, calls := coretest.Discord(t)
@@ -178,6 +201,7 @@ func TestLockdownByAModerator(t *testing.T) {
 	b, calls := coretest.Discord(t)
 	b.Use(New(b).Feature())
 	coretest.AddModerator(b)
+	const readOnly = "300000000000000008"
 	// what Discord has: channel -> role or member -> its overwrite
 	type overwrite struct{ Allow, Deny discord.Permissions }
 	was := map[string]map[string]overwrite{
@@ -185,8 +209,12 @@ func TestLockdownByAModerator(t *testing.T) {
 		"300000000000000006": {
 			"100000000000000001": {Allow: discord.PermissionSendMessages, Deny: discord.PermissionAddReactions}, // @everyone
 			"200000000000000002": {Deny: discord.PermissionSendMessages},                                        // the owner
-			"200000000000000004": {Allow: discord.PermissionManageMessages, Deny: discord.PermissionSendMessages},
+			"200000000000000004": {Allow: discord.PermissionManageMessages},
 			"600000000000000001": {Allow: discord.PermissionViewChannel},
+		},
+		readOnly: {
+			"100000000000000001": {Deny: discord.PermissionSendMessages},
+			"200000000000000001": {Allow: discord.PermissionSendMessages},
 		},
 	}
 	now := map[string]map[string]overwrite{}
@@ -232,6 +260,12 @@ func TestLockdownByAModerator(t *testing.T) {
 	apply(coretest.Slash(t, b, calls, coretest.Moderator, "lockdown", "state", "on"))
 	for ch, all := range now {
 		for _, id := range []string{"200000000000000002", "200000000000000004", "200000000000000001"} { // the owner, the moderator and the bot
+			if id == "200000000000000004" && ch == readOnly {
+				if o, there := all[id]; there {
+					t.Errorf("the moderator got into a read-only channel: %+v", o)
+				}
+				continue
+			}
 			if !all[id].Allow.Has(discord.PermissionSendMessages) || all[id].Deny.Has(discord.PermissionSendMessages) {
 				t.Errorf("%s can't type in %s: %+v", id, ch, all[id])
 			}

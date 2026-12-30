@@ -1,7 +1,9 @@
 package core
 
 import (
+	"log"
 	"strings"
+	"time"
 
 	"github.com/disgoorg/disgo/bot"
 	"github.com/disgoorg/disgo/discord"
@@ -94,8 +96,18 @@ func (b *Bot) Listeners() []bot.EventListener {
 	return out
 }
 
-// Close ends what the features are still doing.
+// Close ends what the features are still doing, and gives the moderation logs a
+// moment to arrive.
 func (b *Bot) Close() {
+	defer func() {
+		logged := make(chan struct{})
+		go func() { b.Logging.Wait(); close(logged) }()
+		select {
+		case <-logged:
+		case <-time.After(3 * time.Second): // launcher/ doesn't wait forever
+			log.Print("Stopped before everything was in the moderation log.")
+		}
+	}()
 	for _, f := range b.features {
 		if f.Stop != nil {
 			f.Stop()

@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 	"unicode/utf8"
 
 	"github.com/disgoorg/disgo/discord"
@@ -184,6 +185,14 @@ func TestLog(t *testing.T) {
 		if got := post(core.LogEntry{What: core.Clean(long, 100), User: alice, By: mona, Reason: long, Message: long}); utf8.RuneCountInString(got) > 6000 {
 			t.Errorf("%d characters", utf8.RuneCountInString(got))
 		}
+	}
+
+	// stopping the bot waits for what's on its way
+	arrived := make(chan bool, 1)
+	coretest.Answer(b, func(string) (int, string) { time.Sleep(50 * time.Millisecond); arrived <- true; return 0, "" })
+	b.LogAction(coretest.Guild, core.LogEntry{What: "x"})
+	if b.Close(); len(arrived) != 1 {
+		t.Error("stopped before the log arrived")
 	}
 
 	// one line in the bot's own log if it fails

@@ -22,7 +22,7 @@ Everything is a slash command: type `/` in Discord to see them all.
 | --- | --- |
 | `/mod kick` `ban` `unban` `timeout` `untimeout` | moderate a member |
 | `/mod purge` `slowmode` `lock` `unlock` | clean up or quiet down a channel |
-| `/lockdown on` / `off` | stop everyone except the owner, admins and whoever started it from typing, then restore the old permissions |
+| `/lockdown on` / `off` | stop everyone except the owner, admins and whoever started it (where they could type before) from typing, then restore the old permissions |
 | `/filter warnings` `clearwarnings` | see or clear someone's swear warnings |
 
 **Owner only** (the user in `OWNER_ID`)
@@ -56,7 +56,7 @@ What moderators **can't** do:
 
 - Kick, ban, time out, or clear the warnings of: themselves, the bot, you, the server's owner, administrators, other
   moderators, or anyone whose highest role isn't below their own.
-- Change a channel they can't see.
+- Change a channel they can't see, or empty, lock or slow down the log channel.
 - Use the owner's commands, or do more on the dashboard than other members.
 
 The bot checks this every time, so someone who loses the role can't moderate from that moment on. The swear filter
@@ -71,8 +71,8 @@ are starred out, and words you block or allow are hidden until someone clicks on
 - **Make the channel private.** It has names, reasons and removed messages in it. The bot warns you if everyone can
   read it.
 - The bot needs **View Channel**, **Send Messages** and **Embed Links** there.
-- The channel is the only copy. A moderator who can see it can also empty it with `/mod purge`. That's logged too, but
-  what was there is gone. If you don't want that, hide the channel from them.
+- The channel is the only copy. The bot doesn't let moderators empty it, but Discord does if you give them its "Manage
+  Messages" permission there.
 - `/staff log` without a channel switches the log off.
 
 ## Music

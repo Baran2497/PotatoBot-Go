@@ -113,6 +113,7 @@ func onlyChanged(channels map[string]storage.SavedChannel, writes map[string]int
 }
 
 type lockable struct {
+	discord.GuildChannel
 	id   snowflake.ID
 	name string
 	ows  discord.PermissionOverwrites
@@ -125,7 +126,7 @@ func (b *Moderation) lockableChannels(guild snowflake.ID) []lockable {
 		switch ch.Type() {
 		case discord.ChannelTypeGuildText, discord.ChannelTypeGuildNews, discord.ChannelTypeGuildForum,
 			discord.ChannelTypeGuildVoice, discord.ChannelTypeGuildStageVoice:
-			out = append(out, lockable{ch.ID(), ch.Name(), ch.PermissionOverwrites()})
+			out = append(out, lockable{ch, ch.ID(), ch.Name(), ch.PermissionOverwrites()})
 		}
 	}
 	return out
@@ -217,6 +218,10 @@ func (b *Moderation) startLockdown(g snowflake.ID, by core.Actor) (failed []stri
 	save := func(l storage.Lockdown) {
 		b.DB.UpdateSettings(uint64(g), func(s *storage.GuildSettings) { s.Lockdown = &l })
 	}
+	// a moderator keeps typing where they can now, but doesn't get into read-only channels
+	keeps := func(u snowflake.ID, ch lockable) bool {
+		return by.Owner || u != by.User.ID || b.Client.Caches.MemberPermissionsInChannel(ch, by.Member).Has(discord.PermissionSendMessages)
+	}
 	before := storage.Lockdown{RolePerms: permStr(role.Permissions), Channels: map[string]storage.SavedChannel{}}
 	channels := b.lockableChannels(g)
 	for _, ch := range channels {
@@ -225,6 +230,9 @@ func (b *Moderation) startLockdown(g snowflake.ID, by core.Actor) (failed []stri
 			sc.Everyone = &storage.SavedOverwrite{Allow: permStr(cur.Allow), Deny: permStr(cur.Deny), Type: 0}
 		}
 		for _, u := range exempt {
+			if !keeps(u, ch) {
+				continue
+			}
 			sc.Members[u.String()] = nil
 			if mo, ok := ch.ows.Member(u); ok {
 				sc.Members[u.String()] = &storage.SavedOverwrite{Allow: permStr(mo.Allow), Deny: permStr(mo.Deny), Type: 1}
@@ -251,6 +259,9 @@ func (b *Moderation) startLockdown(g snowflake.ID, by core.Actor) (failed []stri
 			}
 		}
 		for _, u := range exempt {
+			if !keeps(u, ch) {
+				continue
+			}
 			mo, _ := ch.ows.Member(u)
 			set(u, true, mo.Allow.Add(discord.PermissionSendMessages), mo.Deny.Remove(discord.PermissionSendMessages))
 		}
@@ -310,6 +321,10 @@ func (b *Moderation) mod(c *core.Ctx) {
 			c.Fail("You can't see that channel.")
 			return
 		}
+		if !c.By.Owner && r.Channel == b.DB.Settings(uint64(c.Guild)).LogChannel { // or they could empty or silence the log
+			c.Fail("Only the bot owner can do that in the log channel.")
+			return
+		}
 	}
 	c.Defer(true) // Discord can take a while. Private: what goes wrong is nobody else's business
 	text, err := b.Mod(c.Guild, r)
@@ -353,19 +368,22 @@ func (b *Moderation) Mod(g snowflake.ID, r ModRequest) (string, error) {
 			return "", err
 		}
 		entry.User, entry.Reason = u, reason
+		if !r.By.Owner { // everyone sees the answer: a moderator can't put links in the bot's mouth
+			reason = core.Clean(reason, 400)
+		}
 		var what, text string
 		switch r.Action {
 		case "kick":
-			err = b.Client.Rest.RemoveMember(g, u.ID, r.By.Why(reason))
+			err = b.Client.Rest.RemoveMember(g, u.ID, r.By.Why(entry.Reason))
 			what = "👢 Kicked"
 			text = fmt.Sprintf("👢 Kicked **%s**. Reason: %s", core.Tag(u), reason)
 		case "ban":
-			err = b.Client.Rest.AddBan(g, u.ID, 0, r.By.Why(reason))
+			err = b.Client.Rest.AddBan(g, u.ID, 0, r.By.Why(entry.Reason))
 			what = "🔨 Banned"
 			text = fmt.Sprintf("🔨 Banned **%s**. Reason: %s", core.Tag(u), reason)
 		case "timeout":
 			until := time.Now().Add(time.Duration(r.Minutes) * time.Minute)
-			_, err = b.Client.Rest.UpdateMember(g, u.ID, discord.MemberUpdate{CommunicationDisabledUntil: omit.NewPtr(until)}, r.By.Why(reason))
+			_, err = b.Client.Rest.UpdateMember(g, u.ID, discord.MemberUpdate{CommunicationDisabledUntil: omit.NewPtr(until)}, r.By.Why(entry.Reason))
 			what = fmt.Sprintf("🔇 Timed out for %d minute(s)", r.Minutes)
 			text = fmt.Sprintf("🔇 Timed out **%s** for %d minute(s).", core.Tag(u), r.Minutes)
 		case "untimeout":
