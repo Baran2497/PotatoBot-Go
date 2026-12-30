@@ -119,10 +119,20 @@ func demoBot() {
 		}
 		switch q.Op {
 		case "servers":
-			data = []api.Named{{ID: "1", Name: "Potato Farm"}, {ID: "2", Name: "Another server"}}
+			farm := api.Named{ID: "1", Name: "Potato Farm"}
+			if p.Current != nil {
+				farm.Note = p.Current.Title
+			}
+			data = []api.Named{{ID: "2", Name: "Another server", Note: songs[2].Title}, farm, {ID: "3", Name: "Quiet server"}}
 		case "music":
 			p.Position = position()
 			data = p
+			switch r.Guild {
+			case "2":
+				data = api.Player{Channel: "Lounge", Channels: p.Channels, Current: &songs[2], Queue: songs[1:2], Volume: 60, Position: 200}
+			case "3":
+				data = api.Player{Channels: p.Channels, Queue: []api.Song{}, Volume: 100}
+			}
 		case "player":
 			switch r.Action {
 			case "pause":

@@ -16,6 +16,8 @@
   1.6 seconds, a search 3.4 → 2.3, a Spotify link 5.5 → 3.1, and `/skip` 4.1 → 0.1. That's the middle of 4 or 5
   songs each. Yours will differ: it depends on the computer, the connection and YouTube.
 - Block songs for each server: one track, a title, or a keyword.
+- If the bot is in more than one server, the dashboard's Home page shows what each one is playing. Choose one to open
+  its music.
 - Links to private addresses, like your router's page, are now also refused when a public website leads there.
 
 **Your own bot**

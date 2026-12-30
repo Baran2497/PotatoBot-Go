@@ -139,6 +139,14 @@ func (b *Dashboard) controlServers(allowed func(snowflake.ID) bool) []api.Named 
 		if icon := g.IconURL(); icon != nil {
 			e.Icon = *icon
 		}
+		if b.Cfg.On("music") {
+			if p := b.Overview(g.ID); p.Current != nil {
+				e.Note = p.Current.Title
+				if p.Paused {
+					e.Note = "Paused: " + e.Note
+				}
+			}
+		}
 		out = append(out, e)
 	}
 	sort.Slice(out, func(i, j int) bool { return strings.ToLower(out[i].Name) < strings.ToLower(out[j].Name) })

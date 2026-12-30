@@ -58,7 +58,7 @@ var Ops = map[string]Op{
 	"install":    {Access: Local},
 	"quit":       {Access: Local},
 
-	"servers": {Access: Member, Bot: true, Answer: []Named{}},               // the ones you may manage
+	"servers": {Access: Member, Bot: true, Answer: []Named{}},               // the ones you may manage; Note = the song that's playing
 	"music":   {Access: Member, Bot: true, Part: "music", Answer: Player{}}, // Live has it too
 	"player":  {Access: Member, Bot: true, Part: "music"},                   // Action: skip, pause, resume, stop, leave, shuffle, volume, remove
 	"play":    {Access: Member, Bot: true, Part: "music"},                   // Text, Channel ("" = where you are)
