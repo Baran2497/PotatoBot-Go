@@ -1,5 +1,5 @@
 // PotatoBot (Go) — ranking, level-up images, swear/slur filter, music,
-// owner-only admin commands and a dashboard. Built on disgo (with DAVE voice
+// moderation, owner-only admin commands and a dashboard. Built on disgo (with DAVE voice
 // encryption via godave/libdave, which Discord requires since March 2026).
 package main
 

@@ -21,10 +21,19 @@ func (b *Bot) Basics() Feature {
 				took := time.Since(c.Event.ID().Time())
 				c.OK(fmt.Sprintf("🏓 Pong! Answered in **%d ms** (connection to Discord: %d ms).", took.Milliseconds(), b.Client.Gateway.Latency().Milliseconds()))
 			}),
+			OwnerCmd("staff", "Choose who can moderate this server, and where that's logged", b.staff,
+				Sub("add", "Let a role moderate", OptRole("role", "Everyone with this role becomes a moderator")),
+				Sub("remove", "Take that right away again", OptRole("role", "Which role")),
+				Sub("log", "Choose the log channel, or switch the log off", OptChannel("channel", "Where to log (leave this out to switch the log off)")),
+				Sub("show", "Show the moderator roles and the log channel"),
+			),
 		},
 		Help: map[string][]string{
 			HelpEveryone: {
 				"`/ping` — check the bot is working",
+			},
+			HelpOwner: {
+				"`/staff add` `remove` `log` `show` — who can moderate, and where that's logged",
 			},
 		},
 		Events: []bot.EventListener{bot.NewListenerFunc(welcome)},

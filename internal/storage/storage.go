@@ -19,6 +19,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/disgoorg/snowflake/v2"
 	_ "modernc.org/sqlite"
 )
 
@@ -43,6 +44,9 @@ type GuildSettings struct {
 	FilterBlock        []string  `json:"filterBlock"`
 	FilterAllow        []string  `json:"filterAllow"`
 	Lockdown           *Lockdown `json:"lockdown"`
+
+	ModRoles   []snowflake.ID `json:"modRoles"`   // who may moderate, besides the bot's owner
+	LogChannel snowflake.ID   `json:"logChannel"` // where that's logged, 0 = nowhere
 }
 
 func defaultSettings() GuildSettings { return GuildSettings{GlobalXPMultiplier: 1} }
@@ -306,7 +310,7 @@ func (db *DB) Settings(guild uint64) GuildSettings {
 	db.mu.Lock()
 	defer db.mu.Unlock()
 	s := db.settingsLocked(guild)
-	s.FilterBlock, s.FilterAllow = slices.Clone(s.FilterBlock), slices.Clone(s.FilterAllow)
+	s.FilterBlock, s.FilterAllow, s.ModRoles = slices.Clone(s.FilterBlock), slices.Clone(s.FilterAllow), slices.Clone(s.ModRoles)
 	return s
 }
 

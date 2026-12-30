@@ -38,7 +38,7 @@ func TestSwitches(t *testing.T) {
 		}
 	}
 	newApp(b)
-	if got := names(); !slices.Equal(got, []string{"facts", "help", "ping"}) {
+	if got := names(); !slices.Equal(got, []string{"facts", "help", "ping", "staff"}) {
 		t.Errorf("commands with everything off: %v", got)
 	}
 	if b.Intents()&(gateway.IntentMessageContent|gateway.IntentGuildVoiceStates) != 0 {

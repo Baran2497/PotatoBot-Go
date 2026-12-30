@@ -19,6 +19,12 @@ import (
 // changing is what differs from run to run: times, new message ids and signed links.
 var changing = regexp.MustCompile(`20\d\d-\d\d-\d\dT[\d:.]+(?:Z|[+-]\d\d:\d\d)|"messages":\[[^\]]*\]|\d{18,}\.\d+\.\d{10}\.[0-9a-f]{64}`)
 
+// RoleID and ChannelID are options for Slash. A plain snowflake.ID is a user.
+type (
+	RoleID    snowflake.ID
+	ChannelID snowflake.ID
+)
+
 // tidyCall leaves out the uploaded pictures.
 func tidyCall(c string) string {
 	if _, form, ok := strings.Cut(c, `name="payload_json"`); ok {
@@ -35,12 +41,21 @@ func tidyCall(c string) string {
 func Slash(t *testing.T, b *core.Bot, calls func() []string, by snowflake.ID, command string, opts ...any) string {
 	t.Helper()
 	calls()
-	names := map[snowflake.ID]string{Bot: "potato", Owner: "boss", Member: "alice"}
 	person := func(id snowflake.ID) map[string]any {
-		return map[string]any{"id": id, "username": names[id], "discriminator": "0", "bot": id == Bot}
+		m, _ := b.Client.Caches.Member(Guild, id)
+		return map[string]any{"id": id, "username": m.User.Username, "discriminator": "0", "bot": id == Bot}
+	}
+	// like Discord, it says which roles they have now, and what they may do in a channel
+	who, _ := b.Client.Caches.Member(Guild, by)
+	may := func(channel snowflake.ID) discord.Permissions {
+		ch, ok := b.Client.Caches.Channel(channel)
+		if !ok {
+			return 0
+		}
+		return b.Client.Caches.MemberPermissionsInChannel(ch, who)
 	}
 	options := []any{}
-	users := map[string]any{}
+	users, roles, channels := map[string]any{}, map[string]any{}, map[string]any{}
 	for i := 0; i < len(opts); i += 2 {
 		o := map[string]any{"name": opts[i], "value": opts[i+1]}
 		switch v := opts[i+1].(type) {
@@ -55,6 +70,14 @@ func Slash(t *testing.T, b *core.Bot, calls func() []string, by snowflake.ID, co
 		case snowflake.ID:
 			o["type"] = 6
 			users[v.String()] = person(v)
+		case ChannelID:
+			id := snowflake.ID(v)
+			o["type"], o["value"] = 7, id
+			channels[id.String()] = map[string]any{"id": id, "type": 0, "permissions": may(id)}
+		case RoleID:
+			id := snowflake.ID(v)
+			o["type"], o["value"] = 8, id
+			roles[id.String()] = map[string]any{"id": id, "permissions": "0"}
 		}
 		options = append(options, o)
 	}
@@ -65,9 +88,9 @@ func Slash(t *testing.T, b *core.Bot, calls func() []string, by snowflake.ID, co
 	raw, _ := json.Marshal(map[string]any{
 		"id": snowflake.New(time.Now()), "type": 2, "application_id": snowflake.ID(Bot), "token": "tok", "guild_id": snowflake.ID(Guild),
 		"guild":   map[string]any{"id": snowflake.ID(Guild)},
-		"channel": map[string]any{"id": snowflake.ID(Channel), "type": 0, "permissions": "0"},
-		"member":  map[string]any{"user": person(by), "roles": []any{}, "permissions": "0"},
-		"data":    map[string]any{"id": "1", "type": 1, "name": name, "options": options, "resolved": map[string]any{"users": users}},
+		"channel": map[string]any{"id": snowflake.ID(Channel), "type": 0, "permissions": may(Channel)},
+		"member":  map[string]any{"user": person(by), "roles": append([]snowflake.ID{}, who.RoleIDs...), "permissions": may(Channel)},
+		"data":    map[string]any{"id": "1", "type": 1, "name": name, "options": options, "resolved": map[string]any{"users": users, "roles": roles, "channels": channels}},
 	})
 	i, err := discord.UnmarshalInteraction(raw)
 	if err != nil {
@@ -83,6 +106,7 @@ func Slash(t *testing.T, b *core.Bot, calls func() []string, by snowflake.ID, co
 			return nil
 		},
 	})
+	b.Logging.Wait()
 	for _, c := range calls() {
 		out = append(out, tidyCall(c))
 	}

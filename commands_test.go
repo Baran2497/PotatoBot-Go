@@ -57,6 +57,8 @@ func TestSlashDefinitionsFollowDiscordRules(t *testing.T) {
 				required = v.Required
 			case discord.ApplicationCommandOptionBool:
 				required = v.Required
+			case discord.ApplicationCommandOptionRole:
+				required = v.Required
 			case discord.ApplicationCommandOptionChannel:
 				required = v.Required
 			}

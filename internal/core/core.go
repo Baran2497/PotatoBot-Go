@@ -31,6 +31,8 @@ type Bot struct {
 	features []Feature
 	Commands map[string]Command // by name
 	Started  time.Time
+
+	Logging sync.WaitGroup // posts to moderation logs that are still going on
 }
 
 func New(cfg *config.Config, db *storage.DB) *Bot {
@@ -42,7 +44,8 @@ func New(cfg *config.Config, db *storage.DB) *Bot {
 	}
 }
 
-// IsOwner: the bot owner (OWNER_ID in config.json) is the only one allowed to run admin commands.
+// IsOwner: the bot owner (OWNER_ID in config.json) may use every command. What
+// moderators may do is in staff.go.
 func (b *Bot) IsOwner(id snowflake.ID) bool {
 	o := b.Cfg.Owner()
 	return o != 0 && uint64(id) == o
