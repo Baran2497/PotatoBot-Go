@@ -51,7 +51,7 @@ func TestSwitches(t *testing.T) {
 
 	// each on its own: exactly its commands are gone
 	for off, commands := range map[string][]string{
-		"music":      {"leave", "nowplaying", "pause", "play", "queue", "remove", "resume", "shuffle", "skip", "stop", "volume"},
+		"music":      {"leave", "nowplaying", "pause", "play", "playlist", "queue", "remove", "resume", "shuffle", "skip", "stop", "volume"},
 		"ranking":    {"leaderboard", "level", "rank"},
 		"filter":     {"filter"},
 		"moderation": {"lockdown", "mod"},

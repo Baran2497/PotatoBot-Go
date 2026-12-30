@@ -26,6 +26,7 @@ import (
 type Moderation struct {
 	*core.Bot
 	lockdownMu sync.Mutex
+	warnMu     sync.Mutex
 }
 
 func New(b *core.Bot) *Moderation { return &Moderation{Bot: b} }
@@ -39,7 +40,7 @@ func (b *Moderation) Feature() core.Feature {
 				discord.ApplicationCommandOptionString{Name: "state", Description: "Turn lockdown on or off", Required: true,
 					Choices: []discord.ApplicationCommandOptionChoiceString{{Name: "on", Value: "on"}, {Name: "off", Value: "off"}}}),
 			core.ModCmd("mod", "Moderation tools", b.mod,
-				[]string{"kick", "ban", "unban", "timeout", "untimeout", "purge", "slowmode", "lock", "unlock"},
+				[]string{"kick", "ban", "unban", "timeout", "untimeout", "purge", "slowmode", "lock", "unlock", "warn", "history", "unwarn"},
 				core.Sub("kick", "Kick a member", who, core.OptStr("reason", "Why", false)),
 				core.Sub("ban", "Ban a member", who, core.OptStr("reason", "Why", false)),
 				core.Sub("unban", "Unban someone", core.OptStr("user_id", "Their user id", true)),
@@ -49,6 +50,9 @@ func (b *Moderation) Feature() core.Feature {
 				core.Sub("slowmode", "Set slowmode (0 = off)", core.OptInt("seconds", "0 to 21600", true, 0, 21600), core.OptChannel("channel", "Which channel (default: this one)")),
 				core.Sub("lock", "Stop everyone from typing in a channel", core.OptChannel("channel", "Which channel (default: this one)")),
 				core.Sub("unlock", "Let everyone type in a channel again", core.OptChannel("channel", "Which channel (default: this one)")),
+				core.Sub("warn", "Warn a member. It's saved, but doesn't punish them", who, core.OptStr("reason", "Why", true)),
+				core.Sub("history", "Show someone's warnings", who),
+				core.Sub("unwarn", "Remove a warning", who, core.OptInt("number", "Its number in /mod history", true, 1, 0)),
 				core.Sub("say", "Make the bot say something"+core.OwnerTag, core.OptStr("message", "What to say", true), core.OptChannel("channel", "Where (default: this channel)")),
 			),
 		},
@@ -56,6 +60,7 @@ func (b *Moderation) Feature() core.Feature {
 			core.HelpMods: {
 				"`/lockdown on|off` — stop everyone typing anywhere",
 				"`/mod kick` `ban` `unban` `timeout` `untimeout` `purge` `slowmode` `lock` `unlock`",
+				"`/mod warn` `history` `unwarn` — warnings you give people",
 			},
 			core.HelpOwner: {
 				"`/mod say` — write as the bot",
@@ -304,6 +309,11 @@ func (b *Moderation) mod(c *core.Ctx) {
 	r := ModRequest{By: c.By, Action: c.Sub(), User: c.Data.User("user").ID, Reason: c.Data.String("reason"), Message: c.Data.String("message"),
 		Minutes: c.Data.Int("minutes"), Amount: c.Data.Int("amount"), Seconds: c.Data.Int("seconds")}
 	switch r.Action {
+	case "history":
+		b.history(c)
+		return
+	case "unwarn":
+		r.Amount = c.Data.Int("number")
 	case "unban":
 		if r.User = core.ParseID(c.Data.String("user_id")); r.User == 0 {
 			c.Fail("That isn't a user id. (Right-click the user → Copy User ID, with Developer Mode on.)")
@@ -388,6 +398,33 @@ func (b *Moderation) Mod(g snowflake.ID, r ModRequest) (string, error) {
 			return "", errors.New(noPerm)
 		}
 		return done(what, text)
+
+	case "warn", "unwarn":
+		u, err := b.Target(g, r.By, r.User)
+		if err != nil {
+			return "", err
+		}
+		entry.User = u
+		if r.Action == "unwarn" {
+			w, err := b.unwarn(g, u.ID, r.Amount)
+			if err != nil {
+				return "", err
+			}
+			entry.Reason = w.Reason
+			return done(fmt.Sprintf("🧽 Warning #%d removed", w.Number), fmt.Sprintf("🧽 Removed warning #%d of **%s**.", w.Number, core.Tag(u)))
+		}
+		if strings.TrimSpace(r.Reason) == "" {
+			return "", errors.New("Say why.")
+		}
+		number, err := b.warn(g, u.ID, r.By.User.ID, reason)
+		if err != nil {
+			return "", err
+		}
+		entry.Reason = reason
+		if !r.By.Owner { // like above
+			reason = core.Clean(reason, 400)
+		}
+		return done(fmt.Sprintf("⚠️ Warned (#%d)", number), fmt.Sprintf("⚠️ Warned **%s** (warning #%d). Reason: %s", core.Tag(u), number, reason))
 
 	case "unban":
 		if err := b.Client.Rest.DeleteBan(g, r.User, r.By.Why("")); err != nil {

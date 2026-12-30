@@ -20,6 +20,7 @@ type Music struct {
 	*core.Bot
 	songs       *finder
 	lists       *blacklists
+	saved       *playlists
 	startStream func(find func(ctx context.Context, again bool) (source, error)) *Stream // replaced in tests
 
 	playersMu sync.Mutex
@@ -27,7 +28,7 @@ type Music struct {
 }
 
 func New(b *core.Bot) *Music {
-	return &Music{Bot: b, songs: newFinder(), lists: loadBlacklists(b.DB), startStream: StartStream, players: map[snowflake.ID]*Player{}}
+	return &Music{Bot: b, songs: newFinder(), lists: loadBlacklists(b.DB), saved: loadPlaylists(b.DB), startStream: StartStream, players: map[snowflake.ID]*Player{}}
 }
 
 func (b *Music) Feature() core.Feature {
@@ -52,15 +53,17 @@ func (b *Music) Feature() core.Feature {
 				core.OptInt("percent", "0 to 200", true, 0, 200)),
 			core.Cmd("remove", "Remove a song from the queue", func(c *core.Ctx) { c.Result(b.Remove(c.Guild, c.Data.Int("number"))) },
 				core.OptInt("number", "Its number in /queue", true, 1, 0)),
+			playlistCommand(b.playlist),
 		},
 		Help: map[string][]string{
 			"Music 🎶": {
 				"`/play <song or link>` — YouTube, SoundCloud, Spotify and more",
 				"`/skip` `/pause` `/resume` `/stop` `/shuffle` `/leave`",
 				"`/queue` `/nowplaying` `/remove <number>` `/volume <0-200>`",
+				"`/playlist save` `play` `list` `delete` — keep the queue for later",
 			},
 		},
-		Events: []bot.EventListener{bot.NewListenerFunc(b.handleVoiceState)},
+		Events: []bot.EventListener{bot.NewListenerFunc(b.handleVoiceState), bot.NewListenerFunc(b.suggestPlaylists)},
 		Stop: func() {
 			for _, p := range b.allPlayers() {
 				b.disconnect(p.guild)
@@ -74,11 +77,14 @@ func (b *Music) play(c *core.Ctx) {
 	asked := time.Now()
 	c.Working("🔎 Searching…") // looking a song up can take a few seconds
 	log.Printf("play: acknowledged in %.2fs", time.Since(asked).Seconds())
-	name := core.GlobalOrUsername(c.User)
+	c.Result(b.Play(c.Guild, c.User.ID, nameOf(c), c.Channel, 0, c.Data.String("song")))
+}
+
+func nameOf(c *core.Ctx) string {
 	if m := c.Event.Member(); m != nil {
-		name = core.MemberName(m.Member)
+		return core.MemberName(m.Member)
 	}
-	c.Result(b.Play(c.Guild, c.User.ID, name, c.Channel, 0, c.Data.String("song")))
+	return core.GlobalOrUsername(c.User)
 }
 
 // Counts: how many voice channels it's in, and how many of those have songs.
