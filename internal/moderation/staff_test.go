@@ -149,12 +149,16 @@ func TestActionsAreLogged(t *testing.T) {
 		if again := coretest.Slash(t, b, calls, by, command, c.opts...); strings.Contains(again, "❌") || strings.Count(again, "\n") != strings.Count(got, "\n")-1 {
 			t.Errorf("/%s with a broken log:\n%s\nnot\n%s", command, again, got)
 		}
-		refuse(b)
 		b.DB.UpdateSettings(coretest.Guild, func(s *storage.GuildSettings) { s.Lockdown = nil })
-		tried := false
-		coretest.Answer(b, func(call string) (int, string) { tried = tried || call == post; return 0, "" })
-		if coretest.Slash(t, b, calls, by, command, c.opts...); tried {
-			t.Errorf("/%s didn't work, but is in the log", command)
+		logged := false
+		coretest.Answer(b, func(call string) (int, string) { // Discord lets the bot look, but not do anything
+			if logged = logged || call == post; call == post || strings.HasPrefix(call, "GET ") || strings.Contains(call, " /webhooks/") {
+				return 0, ""
+			}
+			return 403, `{"code":50013,"message":"Missing Permissions"}`
+		})
+		if got := coretest.Slash(t, b, calls, by, command, c.opts...); logged || !strings.Contains(got, "❌") {
+			t.Errorf("/%s didn't work, but is in the log, or doesn't say so:\n%s", command, got)
 		}
 	}
 }
