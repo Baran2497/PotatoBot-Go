@@ -10,6 +10,7 @@ import (
 	"github.com/disgoorg/snowflake/v2"
 
 	"potatobot/internal/coretest"
+	"potatobot/internal/storage"
 )
 
 // The swear filter deletes the message, posts a censored copy, and warns or punishes.
@@ -87,5 +88,77 @@ func TestAttachmentLimit(t *testing.T) {
 	}
 	if got := b.downloadAttachments(m); len(got) != 2 {
 		t.Errorf("kept %d files of 10 MB", len(got))
+	}
+}
+
+// Moderators are filtered too. The log gets the starred-out message, the number of
+// the warning, and what the filter did.
+func TestFilterLog(t *testing.T) {
+	const post = "POST /channels/300000000000000002/messages "
+	plain, calls := coretest.Discord(t)
+	b := New(plain)
+	plain.Use(b.Feature())
+	coretest.AddModerator(plain)
+	b.Cfg.MaxWarnings, b.Cfg.SwearPunishment = 2, "kick"
+	b.Client.Caches.AddRole(discord.Role{ID: coretest.Guild, GuildID: coretest.Guild, Permissions: discord.PermissionManageMessages})
+	b.DB.UpdateSettings(coretest.Guild, func(s *storage.GuildSettings) { s.LogChannel = coretest.FarChannel })
+	logged := func() string {
+		b.Logging.Wait()
+		var out []string
+		for _, c := range calls() {
+			if strings.HasPrefix(c, post) {
+				out = append(out, c)
+			}
+		}
+		return strings.Join(out, "\n")
+	}
+	m := discord.Message{ID: 7, ChannelID: coretest.Channel, Content: "you sh1t *", Author: discord.User{ID: coretest.Moderator, Username: "mona"}}
+	if !b.Censor(coretest.Guild, m) {
+		t.Fatal("moderators aren't filtered")
+	}
+	if got := logged(); !strings.Contains(got, "Message removed (warning 1 of 2)") || !strings.Contains(got, `"you \\*\\*\\*\\* \\*"`) || !strings.Contains(got, "Swear filter") ||
+		!strings.Contains(got, "mona") || strings.Contains(got, "sh1t") || strings.Contains(got, "Kicked") {
+		t.Errorf("first: %s", got)
+	}
+	b.Censor(coretest.Guild, m)
+	if first, second, _ := strings.Cut(logged(), "\n"); !strings.Contains(first, "warning 2 of 2") || !strings.Contains(second, "Kicked") || !strings.Contains(second, "Swear filter") {
+		t.Errorf("last: %s\n%s", first, second)
+	}
+
+	// Discord refuses: what didn't happen isn't in the log
+	b.DB.SetWarnings(coretest.Guild, coretest.Moderator, 1)
+	coretest.Answer(plain, func(call string) (int, string) {
+		if strings.HasPrefix(call, "DELETE") {
+			return 403, "{}"
+		}
+		return 0, ""
+	})
+	b.Censor(coretest.Guild, m)
+	if got := logged(); !strings.Contains(got, "couldn't remove") || strings.Contains(got, "Kicked") {
+		t.Errorf("refused: %s", got)
+	}
+
+	// clearing: not for another moderator, and not for people who can't be checked
+	coretest.AddMember(plain, 5, "other", coretest.ModRole)
+	for _, id := range []uint64{5, coretest.Member, coretest.Moderator} {
+		b.DB.SetWarnings(coretest.Guild, id, 1)
+	}
+	clear := func(by, who snowflake.ID) (string, int64) {
+		got := coretest.Slash(t, plain, calls, by, "filter clearwarnings", "user", who)
+		return got, b.DB.Warnings(coretest.Guild, uint64(who))
+	}
+	for _, id := range []snowflake.ID{5, coretest.Moderator} {
+		if got, left := clear(coretest.Moderator, id); left != 1 || strings.Contains(got, post) {
+			t.Errorf("a moderator cleared %d: %s", id, got)
+		}
+		if got, left := clear(coretest.Owner, id); left != 0 || !strings.Contains(got, "warnings cleared") {
+			t.Errorf("the owner couldn't clear %d: %s", id, got)
+		}
+	}
+	if got, left := clear(coretest.Moderator, coretest.Member); left != 0 || !strings.Contains(got, "warnings cleared") {
+		t.Errorf("a moderator couldn't clear a member: %s", got)
+	}
+	if got := coretest.Slash(t, plain, calls, coretest.Owner, "filter block", "word", "potato"); !strings.Contains(got, "Word blocked: ||potato||") {
+		t.Errorf("block: %s", got)
 	}
 }

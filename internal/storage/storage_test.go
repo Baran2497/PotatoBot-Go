@@ -10,6 +10,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"github.com/disgoorg/snowflake/v2"
 )
 
 // Entries, settings and warnings survive closing and re-opening the database.
@@ -111,6 +113,33 @@ func TestOldDatabase(t *testing.T) {
 		if db.Warnings(11, 5) != 2 || db.Warnings(11, 6) != 0 || len(db.points) != 1 {
 			t.Errorf("warnings %d, %d, entries %d", db.Warnings(11, 5), db.Warnings(11, 6), len(db.points))
 		}
+	}
+	db.Close()
+}
+
+// A database from before moderator roles opens as it is, with nobody chosen.
+func TestSettingsBeforeModerators(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "test.sqlite")
+	db, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.sql.Exec(`INSERT INTO settings VALUES ('11', '{"globalXpMultiplier":2,"filterBlock":["potato"],"filterAllow":null,"lockdown":{"rolePerms":"5","channels":{"7":{"everyone":null,"members":{"8":{"allow":"1","deny":"2","type":1}}}}}}')`); err != nil {
+		t.Fatal(err)
+	}
+	for i := range 2 {
+		db.Close()
+		if db, err = Open(path); err != nil {
+			t.Fatal(err)
+		}
+		s := db.Settings(11)
+		if s.GlobalXPMultiplier != 2 || len(s.FilterBlock) != 1 || s.Lockdown == nil || s.Lockdown.Channels["7"].Members["8"].Deny != "2" {
+			t.Errorf("settings: %+v", s)
+		}
+		if len(s.ModRoles) != i || s.LogChannel != snowflake.ID(i) { // the second time there's one
+			t.Errorf("moderators: %+v", s)
+		}
+		db.UpdateSettings(11, func(s *GuildSettings) { s.ModRoles, s.LogChannel = []snowflake.ID{600000000000000001}, 1 })
 	}
 	db.Close()
 }
