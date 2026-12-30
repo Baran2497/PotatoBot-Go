@@ -140,6 +140,18 @@ func AddModerator(b *core.Bot) {
 	b.DB.UpdateSettings(Guild, func(s *storage.GuildSettings) { s.ModRoles = []snowflake.ID{ModRole} })
 }
 
+// AddRole adds a role to the first server.
+func AddRole(b *core.Bot, id snowflake.ID, name string, position int, rights discord.Permissions) {
+	b.Client.Caches.AddRole(discord.Role{ID: id, GuildID: Guild, Name: name, Position: position, Permissions: rights})
+}
+
+// RaiseBot gives the bot a role at position 10, so it can give people the ones below.
+func RaiseBot(b *core.Bot) {
+	const id = 600000000000000010
+	AddRole(b, id, "potato", 10, discord.PermissionManageRoles)
+	b.Client.Caches.AddMember(discord.Member{GuildID: Guild, User: discord.User{ID: Bot, Username: "potato", Bot: true}, RoleIDs: []snowflake.ID{id}})
+}
+
 // Answer lets f answer requests to Discord instead of the pretend one; status 0
 // passes them on.
 func Answer(b *core.Bot, f func(call string) (status int, body string)) {

@@ -47,6 +47,14 @@ type GuildSettings struct {
 
 	ModRoles   []snowflake.ID `json:"modRoles"`   // who may moderate, besides the bot's owner
 	LogChannel snowflake.ID   `json:"logChannel"` // where that's logged, 0 = nowhere
+
+	Rewards []Reward `json:"rewards"` // roles for levels, lowest level first
+}
+
+// Reward is a role people get at a level.
+type Reward struct {
+	Level int64        `json:"level"`
+	Role  snowflake.ID `json:"role"`
 }
 
 func defaultSettings() GuildSettings { return GuildSettings{GlobalXPMultiplier: 1} }
@@ -311,6 +319,7 @@ func (db *DB) Settings(guild uint64) GuildSettings {
 	defer db.mu.Unlock()
 	s := db.settingsLocked(guild)
 	s.FilterBlock, s.FilterAllow, s.ModRoles = slices.Clone(s.FilterBlock), slices.Clone(s.FilterAllow), slices.Clone(s.ModRoles)
+	s.Rewards = slices.Clone(s.Rewards)
 	return s
 }
 

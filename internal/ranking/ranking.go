@@ -100,7 +100,7 @@ func (b *Ranking) HandleXP(guild snowflake.ID, m discord.Message) {
 	k := storage.Key(uint64(guild), uint64(m.Author.ID))
 	cooldown := time.Duration(b.Cfg.XPCooldownSeconds * float64(time.Second))
 	mult := b.DB.Settings(uint64(guild)).GlobalXPMultiplier
-	var gained int64
+	var earned, gained int64
 	e := b.DB.UpdateEntry(uint64(guild), uint64(m.Author.ID), core.Tag(m.Author), func(e *storage.Entry) {
 		duplicate := squashed != "" && squashed == e.OldMessage
 		e.OldMessage = squashed
@@ -115,11 +115,19 @@ func (b *Ranking) HandleXP(guild snowflake.ID, m discord.Message) {
 			return
 		}
 		if amount := int64(math.Floor(float64(rand.IntN(5)+1) * mult * e.XPCounter)); amount > 0 {
-			gained = e.AddPoints(amount)
+			earned, gained = amount, e.AddPoints(amount)
 		}
 	})
+	if earned == 0 {
+		return
+	}
+	var has []snowflake.ID
+	if m.Member != nil {
+		has = m.Member.RoleIDs
+	}
+	roles := b.reward(guild, m.Author.ID, has, e.Level)
 	if gained > 0 {
-		b.sendLevelUp(m, e.Level-gained, e)
+		b.sendLevelUp(m, e.Level-gained, e, roles)
 	}
 }
 
@@ -135,19 +143,20 @@ func (b *Ranking) levelUpFile(u discord.User, oldLevel int64, e *storage.Entry) 
 	return discord.NewFile("LevelUp.png", "", bytes.NewReader(png)), nil
 }
 
-func levelUpText(u discord.User, e *storage.Entry) string {
-	return fmt.Sprintf("🎉 <@%d> leveled up to **level %s**!", u.ID, core.FmtNum(e.Level))
+func levelUpText(u discord.User, e *storage.Entry, roles <-chan []string) string {
+	return fmt.Sprintf("🎉 <@%d> leveled up to **level %s**!", u.ID, core.FmtNum(e.Level)) + newRoles(roles)
 }
 
 // sendLevelUp posts the "LEVEL UP!" image as a reply (a text embed if drawing fails).
-func (b *Ranking) sendLevelUp(m discord.Message, oldLevel int64, e *storage.Entry) {
+func (b *Ranking) sendLevelUp(m discord.Message, oldLevel int64, e *storage.Entry, roles <-chan []string) {
 	u := m.Author
 	msg := discord.NewMessageCreate().WithMessageReferenceByID(m.ID).
 		WithAllowedMentions(&discord.AllowedMentions{Users: []snowflake.ID{u.ID}})
 	if f, err := b.levelUpFile(u, oldLevel, e); err == nil {
-		msg = msg.WithContent(levelUpText(u, e)).WithFiles(f)
+		msg = msg.WithContent(levelUpText(u, e, roles)).WithFiles(f)
 	} else {
-		msg = msg.WithEmbeds(b.levelEmbed(u, e, "up"))
+		embed := b.levelEmbed(u, e, "up")
+		msg = msg.WithEmbeds(embed.WithDescription(embed.Description + newRoles(roles)))
 	}
 	if _, err := b.Client.Rest.CreateMessage(m.ChannelID, msg); err != nil {
 		log.Printf("Level-up message failed: %v", err)
@@ -262,11 +271,11 @@ func (b *Ranking) rankView(c *core.Ctx) {
 
 // finishEdit shows the result of an owner edit: the level-up image if
 // they went up, otherwise their new rank card.
-func (b *Ranking) finishEdit(c *core.Ctx, u discord.User, e *storage.Entry, text string, oldLevel int64) {
+func (b *Ranking) finishEdit(c *core.Ctx, u discord.User, e *storage.Entry, text string, oldLevel int64, roles <-chan []string) {
 	embeds := []discord.Embed{b.Embed(text)}
 	if e.Level > oldLevel {
 		if f, err := b.levelUpFile(u, oldLevel, e); err == nil {
-			c.Send(core.Reply{Content: levelUpText(u, e), Embeds: embeds, Files: []*discord.File{f}, Mention: u.ID})
+			c.Send(core.Reply{Content: levelUpText(u, e, roles), Embeds: embeds, Files: []*discord.File{f}, Mention: u.ID})
 			return
 		}
 		embeds = append(embeds, b.levelEmbed(u, e, "up"))
@@ -299,7 +308,7 @@ func (b *Ranking) rank(c *core.Ctx) {
 			c.Result(res.Text, err)
 			return
 		}
-		b.finishEdit(c, u, res.Entry, res.Text, res.Before)
+		b.finishEdit(c, u, res.Entry, res.Text, res.Before, res.roles)
 	default:
 		if s == "resetall" && !c.Data.Bool("confirm") {
 			c.OK("Nothing was reset. Run it again with `confirm: True` to reset everyone.")
@@ -326,6 +335,7 @@ type RankResult struct {
 	Old    storage.Entry
 	Entry  *storage.Entry
 	Before int64 // their level before
+	roles  <-chan []string
 }
 
 func (b *Ranking) EditRank(g snowflake.ID, u discord.User, r RankRequest) (RankResult, error) {
@@ -373,6 +383,9 @@ func (b *Ranking) EditRank(g snowflake.ID, u discord.User, r RankRequest) (RankR
 	res.Entry = b.DB.UpdateEntry(uint64(g), uint64(u.ID), tag, func(e *storage.Entry) { res.Old, res.Before = *e, e.Level; f(e) })
 	if r.Action == "reset" {
 		res.Before = 1
+	}
+	if m, ok := b.Client.Caches.Member(g, u.ID); ok { // otherwise they get their roles when they write something
+		res.roles = b.reward(g, u.ID, m.RoleIDs, res.Entry.Level)
 	}
 	return res, nil
 }

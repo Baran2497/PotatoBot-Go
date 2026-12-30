@@ -32,7 +32,10 @@ type Bot struct {
 	Commands map[string]Command // by name
 	Started  time.Time
 
-	Logging sync.WaitGroup // posts to moderation logs that are still going on
+	Logging sync.WaitGroup // posts to moderation logs, and roles being given, that are still going on
+
+	roleMu    sync.Mutex
+	roleFails map[snowflake.ID]roleFail // by role, see roles.go
 }
 
 func New(cfg *config.Config, db *storage.DB) *Bot {
@@ -41,6 +44,8 @@ func New(cfg *config.Config, db *storage.DB) *Bot {
 		HTTP:    &http.Client{Timeout: 20 * time.Second},
 		avatars: map[string][]byte{},
 		Started: time.Now(),
+
+		roleFails: map[snowflake.ID]roleFail{},
 	}
 }
 

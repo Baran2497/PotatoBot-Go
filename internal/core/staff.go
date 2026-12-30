@@ -151,6 +151,8 @@ func (b *Bot) SetStaff(guild snowflake.ID, by Actor, action string, id snowflake
 			return "", errors.New("That role belongs to a bot or an integration. Choose one that you give to people yourself.")
 		case chosen:
 			return "", errors.New("That role can moderate already.")
+		case b.givenBy(old, id) != "":
+			return "", fmt.Errorf("The bot gives that role to people itself, with %s. Take it out there first, or they'd all become moderators.", b.givenBy(old, id))
 		}
 		text = fmt.Sprintf("**%s** can moderate this server now. Anyone who can give people that role can make moderators.", role.Name)
 		what = "👮 New moderator role: " + Clean(role.Name, 100)
