@@ -50,6 +50,12 @@ func TestStaffOnTheDashboard(t *testing.T) {
 		return d
 	}
 	s := owner("server", api.Request{}).(api.Server)
+	for i, r := range s.Roles { // the bot has no role here, so it can't give people any
+		if (r.Refused == "") != (r.Name == "a deleted role") || strings.Contains(r.Refused, "*") {
+			t.Errorf("%s: %q", r.Name, r.Refused)
+		}
+		s.Roles[i].Refused = ""
+	}
 	if want := []api.Role{{ID: "600000000000000001", Name: "Mods", Mods: true}, {ID: "2", Name: "Helpers"}, {ID: "9", Name: "a deleted role", Mods: true}}; !slices.Equal(s.Roles, want) || s.Log != "" || len(s.Warnings) != 1 {
 		t.Errorf("%+v", s)
 	}

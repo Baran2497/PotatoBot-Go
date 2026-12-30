@@ -83,7 +83,7 @@ fn Channel(channels: Vec<Named>) -> impl IntoView {
     };
     view! {
         <Field label="Channel">
-            <select bind:value=channel>{channels.into_iter().map(|c| view! { <option value=c.id>{if c.note.is_empty() { format!("#{}", c.name) } else { format!("🔊 {}", c.name) }}</option> }).collect_view()}</select>
+            <select bind:value=channel>{channel_options(channels)}</select>
         </Field>
         <Field label="Write as the bot"><textarea id="say" rows="3" maxlength="2000" bind:value=text></textarea></Field>
         <Act op=op::MOD class="main" done=move |_| { let _ = text.try_set(String::new()); } request=move |_| Ok(Request { text: filled(text, "say", "a message")?, ..about("say") }.into())>"Send"</Act>
@@ -131,8 +131,8 @@ fn Staff(
     });
     let none = mods.is_empty();
     view! {
-        <p class="muted">"People with a moderator role can kick, ban, time out, clean up channels and start a lockdown with commands in Discord. This dashboard stays yours alone."</p>
-        {warnings.into_iter().map(|w| view! { <p class="notice"><Icon name="alert"/><span>{w}</span></p> }).collect_view()}
+        <p class="muted">"People with a moderator role can kick, ban, time out, clean up channels and start a lockdown with commands in Discord. They can't do any of that here: on this dashboard, members can only control the music, and everything else is yours alone."</p>
+        <Problems list=warnings/>
         <h3>"Moderator roles"</h3>
         {none.then(|| view! { <p class="muted">"None yet: only you can moderate."</p> })}
         <ul class="list">{mods.into_iter().map(|r| view! {
@@ -153,7 +153,7 @@ fn Staff(
             <Field label="Log channel" hint="Every action is posted there. Choose a private channel.">
                 <select bind:value=log>
                     <option value="">"Off"</option>
-                    {channels.into_iter().map(|c| view! { <option value=c.id>{if c.note.is_empty() { format!("#{}", c.name) } else { format!("🔊 {}", c.name) }}</option> }).collect_view()}
+                    {channel_options(channels)}
                 </select>
             </Field>
             <Act op=op::STAFF done=changed request=move |_| Ok(Request { channel: log.get_untracked(), ..about("log") }.into())>"Save"</Act>

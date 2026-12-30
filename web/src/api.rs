@@ -38,6 +38,8 @@ ops! {
     PRESENCE = "presence",
     QUIT = "quit",
     RANK = "rank",
+    REWARD = "reward",
+    ROLEMENU = "rolemenu",
     SAVE = "save",
     SEARCH = "search",
     SERVER = "server",
@@ -48,6 +50,7 @@ ops! {
     START = "start",
     STOP = "stop",
     WARNINGS = "warnings",
+    WELCOME = "welcome",
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -66,6 +69,8 @@ pub struct Request {
     pub multiplier: f64,
     pub on: bool,
     pub keep_xp: bool,
+    #[serde(deserialize_with = "or_empty")]
+    pub roles: Vec<String>,
     pub entry: String,
     pub r#match: String,
     pub link: String,
@@ -209,6 +214,41 @@ pub struct Server {
     pub log: String,
     #[serde(deserialize_with = "or_empty")]
     pub warnings: Vec<String>,
+    pub members: i64,
+    #[serde(deserialize_with = "or_empty")]
+    pub rewards: Vec<Reward>,
+    pub greeting: Option<Greeting>,
+    pub new_role: String,
+    #[serde(deserialize_with = "or_empty")]
+    pub welcome_problems: Vec<String>,
+    pub role_menu: Option<RoleMenu>,
+    #[serde(deserialize_with = "or_empty")]
+    pub menu_problems: Vec<String>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, serde(deny_unknown_fields))]
+pub struct Reward {
+    pub role: String,
+    pub level: i64,
+    pub problem: String,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, serde(deny_unknown_fields))]
+pub struct Greeting {
+    pub on: bool,
+    pub channel: String,
+    pub text: String,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, serde(deny_unknown_fields))]
+pub struct RoleMenu {
+    pub channel: String,
+    pub text: String,
+    #[serde(deserialize_with = "or_empty")]
+    pub roles: Vec<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -217,6 +257,7 @@ pub struct Role {
     pub id: String,
     pub name: String,
     pub mods: bool,
+    pub refused: String,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]

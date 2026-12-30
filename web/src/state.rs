@@ -15,17 +15,19 @@ pub enum Page {
     Members,
     Moderation,
     Ranking,
+    Welcome,
     Presence,
     Settings,
 }
 
 impl Page {
-    pub const ALL: [Page; 7] = [
+    pub const ALL: [Page; 8] = [
         Page::Home,
         Page::Music,
         Page::Members,
         Page::Moderation,
         Page::Ranking,
+        Page::Welcome,
         Page::Presence,
         Page::Settings,
     ];
@@ -38,6 +40,7 @@ impl Page {
             Page::Members => ("Members", "members", ""),
             Page::Moderation => ("Moderation", "shield", ""),
             Page::Ranking => ("Ranking", "trophy", "ranking"),
+            Page::Welcome => ("Welcome", "welcome", ""),
             Page::Presence => ("Presence", "badge", ""),
             Page::Settings => ("Settings", "gear", ""),
         }
@@ -216,7 +219,8 @@ impl App {
                 .is_none_or(|s| s.features.get(feature).copied().unwrap_or(true))
     }
     pub fn may_see(self, page: Page) -> bool {
-        self.on(page.about().2) && (self.owner() || matches!(page, Page::Home | Page::Music))
+        let on = page != Page::Welcome || self.on("welcome") || self.on("roles");
+        on && self.on(page.about().2) && (self.owner() || matches!(page, Page::Home | Page::Music))
     }
     pub fn guild_name(self) -> String {
         let guild = self.guild.get();

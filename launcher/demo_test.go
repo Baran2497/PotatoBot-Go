@@ -99,7 +99,10 @@ func demoBot() {
 	}
 	bans := []api.Named{{ID: "9", Name: "Spammer", Note: "Sent links to everyone"}}
 	server := api.Server{Channels: []api.Named{{ID: "1", Name: "general"}, {ID: "2", Name: "music"}, {ID: "3", Name: "Gaming", Note: "voice"}}, Multiplier: 1, Block: []string{"potatohater"}, Allow: []string{"scunthorpe"},
-		Roles: []api.Role{{ID: "1", Name: "Admins"}, {ID: "2", Name: "Moderators", Mods: true}, {ID: "3", Name: "A role with a very long name that doesn't fit on one line of a phone"}}}
+		Roles:   []api.Role{{ID: "1", Name: "Admins"}, {ID: "2", Name: "Moderators", Mods: true}, {ID: "3", Name: "A role with a very long name that doesn't fit on one line of a phone"}, {ID: "4", Name: "Gamer"}, {ID: "5", Name: "Artist"}},
+		Members: 1234, Rewards: []api.Reward{{Role: "4", Level: 5}, {Role: "3", Level: 10, Problem: "I can't give people this role: it isn't below my highest role. Move my role up in the server's settings."}}}
+	server.Roles[0].Refused = "I can't give people Admins: it has the right Administrator."
+	server.Roles[1].Refused = "I can't give people Moderators: it's a moderator role."
 	blocked := []api.Blocked{{ID: "1", Match: "title_artist", Title: "Baby Shark", Artist: "Pinkfong", Platform: "Any", Reason: "Please, no", Added: time.Now()}}
 	now := api.PresenceNow{Active: &api.Activity{Kind: "watching", Text: "over 1,234 members"}, Status: "online", Values: map[string]string{"members": "1,234", "servers": "2", "ping": "42"}}
 
@@ -212,6 +215,20 @@ func demoBot() {
 				if r.Channel == "1" {
 					server.Warnings = []string{"Everyone in the server can read the log channel. Make it private."}
 				}
+			}
+		case "reward":
+			if server.Rewards = slices.DeleteFunc(slices.Clone(server.Rewards), func(x api.Reward) bool { return x.Role == r.Entry }); r.Level > 0 {
+				server.Rewards = append(server.Rewards, api.Reward{Role: r.Entry, Level: int64(r.Level)})
+			}
+		case "welcome":
+			if r.Action == "role" {
+				server.NewRole = r.Entry
+			} else {
+				server.Greeting = &api.Greeting{On: r.On, Channel: r.Channel, Text: r.Text}
+			}
+		case "rolemenu":
+			if server.RoleMenu = nil; r.Action == "save" {
+				server.RoleMenu = &api.RoleMenu{Channel: r.Channel, Text: r.Text, Roles: r.Roles}
 			}
 		case "filter":
 			keep := func(w string) bool { return w == r.Text }

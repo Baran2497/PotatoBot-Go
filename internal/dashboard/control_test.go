@@ -19,12 +19,14 @@ import (
 	"potatobot/internal/moderation"
 	"potatobot/internal/music"
 	"potatobot/internal/ranking"
+	"potatobot/internal/rolemenu"
 	"potatobot/internal/storage"
+	"potatobot/internal/welcome"
 )
 
 // newApp is the bot with all its features, not connected to anything.
 func newApp(b *core.Bot) *Dashboard {
-	return New(b, filter.New(b), ranking.New(b), moderation.New(b), music.New(b))
+	return New(b, filter.New(b), ranking.New(b), moderation.New(b), music.New(b), welcome.New(b), rolemenu.New(b))
 }
 
 func asOwner(b *Dashboard, op string, r api.Request) (any, error) {

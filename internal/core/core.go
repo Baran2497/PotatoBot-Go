@@ -3,6 +3,8 @@
 package core
 
 import (
+	"errors"
+	"fmt"
 	"log"
 	"net/http"
 	"strings"
@@ -90,6 +92,18 @@ func (b *Bot) BotPermsIn(guild, channel snowflake.ID) (discord.Permissions, bool
 		return 0, false
 	}
 	return b.Client.Caches.MemberPermissionsInChannel(ch, me), true
+}
+
+// CanPost says why the bot can't write in a channel.
+func (b *Bot) CanPost(guild, channel snowflake.ID) error {
+	ch, ok := b.Client.Caches.Channel(channel)
+	if _, chat := ch.(discord.GuildMessageChannel); !ok || !chat || ch.GuildID() != guild {
+		return errors.New("That channel isn't in this server (anymore), or nobody can write in it.")
+	}
+	if perms, _ := b.BotPermsIn(guild, channel); !perms.Has(discord.PermissionViewChannel, discord.PermissionSendMessages) {
+		return fmt.Errorf("I can't post in <#%d>. I need **View Channel** and **Send Messages** there.", channel)
+	}
+	return nil
 }
 
 func (b *Bot) GuildPerms(guild, user snowflake.ID) discord.Permissions {

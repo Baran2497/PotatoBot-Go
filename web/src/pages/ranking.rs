@@ -32,11 +32,15 @@ fn Body() -> impl IntoView {
         };
         async move { call::<Server>(op::SERVER, &request.into()).await }
     });
+    // each part only changes when its own data does, so what's typed stays
+    let multiplier = Memo::new(move |_| server.get().and_then(Result::ok).map(|s| s.multiplier));
     Effect::new(move |_| {
-        if let Some(Ok(s)) = server.get() {
-            speed.set(s.multiplier.to_string());
+        if let Some(m) = multiplier.get() {
+            speed.set(m.to_string());
         }
     });
+    let rewards = Memo::new(move |_| server.get().map(|s| s.map(|s| (s.rewards, s.roles))));
+    let refetch = Callback::new(move |_: Reply| server.refetch());
     let random = RwSignal::new("5".to_string());
     let about = move |action: &str| Request {
         guild: app.guild.get_untracked(),
@@ -75,6 +79,49 @@ fn Body() -> impl IntoView {
                         ask=move |_| ("Reset everyone's rank?".into(), format!("EVERY member of {} goes back to level 1 with 0 XP. This can't be undone.", app.guild_name()), "Reset everyone")>"Reset everyone"</Act>
                 </div>
             </Card>
+            <Card title="Level rewards">{move || loaded(rewards.get(), |(rewards, roles)| view! { <Rewards rewards=rewards roles=roles changed=refetch/> })}</Card>
         </div>
+    }
+}
+
+/// Roles for reaching a level.
+#[component]
+fn Rewards(rewards: Vec<Reward>, roles: Vec<Role>, changed: Callback<Reply>) -> impl IntoView {
+    let app = app();
+    let (level, role) = (RwSignal::new(String::new()), RwSignal::new(String::new()));
+    let about = move |entry: String, level: i64| Request {
+        guild: app.guild.get_untracked(),
+        entry,
+        level,
+        ..Default::default()
+    };
+    let none = rewards.is_empty();
+    let list = rewards.into_iter().map(|r| {
+        let name = role_name(&roles, &r.role);
+        view! {
+            <li><span class="tag">{format!("Level {}", number(r.level))}</span><span class="grow">{name.clone()}</span>
+                <Act op=op::REWARD class="icon" label=format!("Remove {name}") done=changed request=move |_| Ok(about(r.role.clone(), 0).into())><Icon name="trash"/></Act>
+                {(!r.problem.is_empty()).then(|| view! { <Problems list=vec![r.problem]/> })}</li>
+        }
+    }).collect_view();
+    let free: Vec<_> = roles.iter().filter(|r| r.refused.is_empty()).cloned().collect();
+    view! {
+        <p class="muted">"People get these roles when they reach the level. Whoever is there already gets them with their next message. The bot never takes one away."</p>
+        {none.then(|| view! { <p class="muted">"No rewards yet."</p> })}
+        <ul class="list">{list}</ul>
+        <div class="fields">
+            <Field label="Level"><input id="reward-level" class="short" inputmode="numeric" bind:value=level/></Field>
+            <Field label="Role">
+                <select id="reward-role" bind:value=role>
+                    <option value="">"Choose a role"</option>
+                    {free.into_iter().map(|r| view! { <option value=r.id>{r.name}</option> }).collect_view()}
+                </select>
+            </Field>
+            <Act op=op::REWARD done=changed request=move |_| {
+                let level = whole(level, "reward-level", "the level", 1, 1_000_000)?;
+                Ok(about(filled(role, "reward-role", "a role")?, level).into())
+            }>"Add"</Act>
+        </div>
+        <Refused roles=roles/>
     }
 }

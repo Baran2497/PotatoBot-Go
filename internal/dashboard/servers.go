@@ -145,7 +145,7 @@ func (b *Dashboard) controlServers(allowed func(snowflake.ID) bool) []api.Named 
 	return out
 }
 
-func (b *Dashboard) controlServer(g snowflake.ID) any {
+func (b *Dashboard) controlServer(g snowflake.ID, e api.Envelope) any {
 	s := b.DB.Settings(uint64(g))
 	type channel struct {
 		api.Named
@@ -178,7 +178,11 @@ func (b *Dashboard) controlServer(g snowflake.ID) any {
 	known := slices.SortedFunc(b.Client.Caches.Roles(g), func(a, z discord.Role) int { return cmp.Compare(z.Position, a.Position) })
 	for _, role := range known {
 		if role.ID != g && !role.Managed && role.Tags == nil {
-			roles = append(roles, api.Role{ID: role.ID.String(), Name: role.Name, Mods: slices.Contains(s.ModRoles, role.ID)})
+			refused := ""
+			if err := b.CanGive(g, role.ID); err != nil {
+				refused = b.plain(e, err.Error())
+			}
+			roles = append(roles, api.Role{ID: role.ID.String(), Name: role.Name, Mods: slices.Contains(s.ModRoles, role.ID), Refused: refused})
 		}
 	}
 	for _, id := range s.ModRoles {
@@ -186,12 +190,37 @@ func (b *Dashboard) controlServer(g snowflake.ID) any {
 			roles = append(roles, api.Role{ID: id.String(), Name: "a deleted role", Mods: true})
 		}
 	}
-	log := ""
-	if s.LogChannel != 0 {
-		log = s.LogChannel.String()
+	guild, _ := b.Client.Caches.Guild(g)
+	out := api.Server{Channels: list, Roles: roles, Log: idOr(s.LogChannel), Warnings: b.StaffWarnings(g), Lockdown: s.Lockdown != nil, Multiplier: s.GlobalXPMultiplier,
+		Block: append([]string{}, s.FilterBlock...), Allow: append([]string{}, s.FilterAllow...),
+		Members: guild.MemberCount, Rewards: []api.Reward{}, NewRole: idOr(s.NewRole),
+		WelcomeProblems: b.WelcomeProblems(g), MenuProblems: b.MenuProblems(g)}
+	for _, r := range s.Rewards {
+		out.Rewards = append(out.Rewards, api.Reward{Role: r.Role.String(), Level: r.Level, Problem: b.plain(e, b.RoleProblem(g, r.Role))})
 	}
-	return api.Server{Channels: list, Roles: roles, Log: log, Warnings: b.StaffWarnings(g), Lockdown: s.Lockdown != nil, Multiplier: s.GlobalXPMultiplier,
-		Block: append([]string{}, s.FilterBlock...), Allow: append([]string{}, s.FilterAllow...)}
+	for _, list := range [][]string{out.WelcomeProblems, out.MenuProblems} {
+		for i := range list {
+			list[i] = b.plain(e, list[i])
+		}
+	}
+	if m := s.Greeting; m != nil {
+		out.Greeting = &api.Greeting{On: m.On, Channel: idOr(m.Channel), Text: m.Text}
+	}
+	if m := s.RoleMenu; m != nil {
+		out.RoleMenu = &api.RoleMenu{Channel: m.Channel.String(), Text: m.Text}
+		for _, id := range m.Roles {
+			out.RoleMenu.Roles = append(out.RoleMenu.Roles, id.String())
+		}
+	}
+	return out
+}
+
+// idOr is an id for the website, "" = none.
+func idOr(id snowflake.ID) string {
+	if id == 0 {
+		return ""
+	}
+	return id.String()
 }
 
 // memberInfo leaves out the leaderboard position, which takes longer to work out.

@@ -8,6 +8,8 @@ import (
 	"potatobot/internal/moderation"
 	"potatobot/internal/music"
 	"potatobot/internal/ranking"
+	"potatobot/internal/rolemenu"
+	"potatobot/internal/welcome"
 )
 
 // newFeatures is the list of everything the bot can do. To add a feature, write
@@ -17,7 +19,8 @@ import (
 // ranking, so swearing earns no XP.
 func newFeatures(b *core.Bot) (*dashboard.Dashboard, []core.Feature) {
 	filter, ranking, moderation, music := filter.New(b), ranking.New(b), moderation.New(b), music.New(b)
-	dashboard := dashboard.New(b, filter, ranking, moderation, music)
+	welcome, rolemenu := welcome.New(b), rolemenu.New(b)
+	dashboard := dashboard.New(b, filter, ranking, moderation, music, welcome, rolemenu)
 	return dashboard, []core.Feature{
 		b.Basics(),
 		dashboard.Presence.Feature(),
@@ -25,6 +28,8 @@ func newFeatures(b *core.Bot) (*dashboard.Dashboard, []core.Feature) {
 		ranking.Feature(),
 		moderation.Feature(),
 		music.Feature(),
+		welcome.Feature(),
+		rolemenu.Feature(),
 		dashboard.Feature(),
 		example.New(b).Feature(),
 	}

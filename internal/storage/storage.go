@@ -48,13 +48,31 @@ type GuildSettings struct {
 	ModRoles   []snowflake.ID `json:"modRoles"`   // who may moderate, besides the bot's owner
 	LogChannel snowflake.ID   `json:"logChannel"` // where that's logged, 0 = nowhere
 
-	Rewards []Reward `json:"rewards"` // roles for levels, lowest level first
+	Rewards  []Reward     `json:"rewards"`  // roles for levels, lowest level first
+	Greeting *Greeting    `json:"greeting"` // nil = never chosen
+	NewRole  snowflake.ID `json:"newRole"`  // for new members, 0 = none
+	RoleMenu *RoleMenu    `json:"roleMenu"` // nil = none
 }
 
 // Reward is a role people get at a level.
 type Reward struct {
 	Level int64        `json:"level"`
 	Role  snowflake.ID `json:"role"`
+}
+
+// Greeting is the message for new members.
+type Greeting struct {
+	On      bool         `json:"on"`
+	Channel snowflake.ID `json:"channel"`
+	Text    string       `json:"text"`
+}
+
+// RoleMenu is the message where people pick their roles.
+type RoleMenu struct {
+	Channel snowflake.ID   `json:"channel"`
+	Message snowflake.ID   `json:"message"`
+	Text    string         `json:"text"`
+	Roles   []snowflake.ID `json:"roles"`
 }
 
 func defaultSettings() GuildSettings { return GuildSettings{GlobalXPMultiplier: 1} }

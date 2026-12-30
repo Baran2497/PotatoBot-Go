@@ -144,6 +144,10 @@ func (b *Bot) givenBy(s storage.GuildSettings, id snowflake.ID) string {
 	switch {
 	case b.Cfg.On("ranking") && slices.ContainsFunc(s.Rewards, func(r storage.Reward) bool { return r.Role == id }):
 		return "the level rewards"
+	case b.Cfg.On("welcome") && s.NewRole == id:
+		return "the role for new members"
+	case b.Cfg.On("roles") && s.RoleMenu != nil && slices.Contains(s.RoleMenu.Roles, id):
+		return "the pick-your-own roles"
 	}
 	return ""
 }

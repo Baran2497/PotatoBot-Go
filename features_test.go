@@ -56,6 +56,8 @@ func TestSwitches(t *testing.T) {
 		"filter":     {"filter"},
 		"moderation": {"lockdown", "mod"},
 		"dashboard":  {"panel"},
+		"welcome":    nil,
+		"roles":      nil,
 		"example":    nil, // already off
 	} {
 		b.Cfg.Features = map[string]bool{off: false}

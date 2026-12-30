@@ -18,6 +18,8 @@
         "ranking": true,
         "filter": true,
         "moderation": true,
+        "welcome": true,
+        "roles": true,
         "dashboard": true,
         "example": false
     },

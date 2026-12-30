@@ -167,6 +167,43 @@ pub fn Card(
     }
 }
 
+/// What's wrong, for the owner to put right.
+#[component]
+pub fn Problems(list: Vec<String>) -> impl IntoView {
+    list.into_iter()
+        .map(|w| view! { <p class="notice"><Icon name="alert"/><span>{w}</span></p> })
+        .collect_view()
+}
+
+pub fn role_name(roles: &[Role], id: &str) -> String {
+    let found = roles.iter().find(|r| r.id == id);
+    found.map_or("a deleted role".into(), |r| r.name.clone())
+}
+
+pub fn channel_options(channels: Vec<Named>) -> impl IntoView {
+    channels
+        .into_iter()
+        .map(|c| {
+            let name = format!("{}{}", if c.note.is_empty() { "#" } else { "🔊 " }, c.name);
+            view! { <option value=c.id>{name}</option> }
+        })
+        .collect_view()
+}
+
+/// Why some roles can't be chosen.
+#[component]
+pub fn Refused(roles: Vec<Role>) -> impl IntoView {
+    let refused: Vec<_> = roles.into_iter().filter(|r| !r.refused.is_empty()).collect();
+    (!refused.is_empty()).then(|| {
+        view! {
+            <details>
+                <summary>"A role is missing?"</summary>
+                <ul class="list">{refused.into_iter().map(|r| view! { <li class="muted">{r.refused}</li> }).collect_view()}</ul>
+            </details>
+        }
+    })
+}
+
 /// Instead of an empty list or page.
 #[component]
 pub fn Empty(icon: &'static str, #[prop(into)] title: String, #[prop(optional, into)] text: String) -> impl IntoView {
@@ -283,6 +320,7 @@ pub fn Icon(name: &'static str) -> impl IntoView {
         "members" => "M12 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0zM2 20c0-4 3-6 6-6s6 2 6 6M16 5a3 3 0 0 1 0 6M17 14c3 0 5 2 5 6",
         "shield" => "M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z",
         "trophy" => "M8 4h8v6a4 4 0 0 1-8 0zM8 6H4c0 3 1 5 4 5M16 6h4c0 3-1 5-4 5M12 14v4M8 20h8",
+        "welcome" => "M12 20l-8-8a5 5 0 0 1 8-6 5 5 0 0 1 8 6z",
         "badge" => "M4 5h16v11h-9l-5 4v-4H4zM8 9h8M8 12h5",
         "gear" => {
             "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"

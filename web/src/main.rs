@@ -10,7 +10,7 @@ mod ui;
 use leptos::prelude::*;
 use pages::{
     guide::Guide, home::Home, login::Login, members::Members, moderation::Moderation, music::Music,
-    presence::PresencePage, ranking::Ranking, settings::Settings,
+    presence::PresencePage, ranking::Ranking, settings::Settings, welcome::Welcome,
 };
 use serde_json::Value;
 use state::{App, Page, app};
@@ -113,6 +113,7 @@ fn Shell() -> impl IntoView {
                         Page::Members => view! { <Members/> }.into_any(),
                         Page::Moderation => view! { <Moderation/> }.into_any(),
                         Page::Ranking => view! { <Ranking/> }.into_any(),
+                        Page::Welcome => view! { <Welcome/> }.into_any(),
                         Page::Presence => view! { <PresencePage/> }.into_any(),
                         Page::Settings => view! { <Settings/> }.into_any(),
                     }

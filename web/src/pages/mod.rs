@@ -7,3 +7,4 @@ pub mod music;
 pub mod presence;
 pub mod ranking;
 pub mod settings;
+pub mod welcome;
