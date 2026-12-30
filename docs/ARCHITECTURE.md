@@ -14,7 +14,7 @@ of JSON for each request. So the dashboard also works while the bot is off, and 
 |---|---|
 | `main.go` | the bot: connects to Discord and starts everything |
 | `features.go` | **the list of all features**: add or remove one here |
-| `internal/core` | what every feature builds on: the bot, slash commands, help, names, embeds |
+| `internal/core` | what every feature builds on: the bot, slash commands, help, names, embeds, who may moderate whom (`staff.go`) and the moderation log (`modlog.go`) |
 | `internal/config` | reads `config.json`; the feature switches and the branding |
 | `internal/storage` | the database (`data/enmap.sqlite`): ranks, warnings, server settings |
 | `internal/music` | `/play` and the player: finds songs (`lookup.go`), turns them into sound (`audio.go`), blocks links into your home network (`guard.go`) and blacklisted songs (`blacklist.go`) |
@@ -41,7 +41,7 @@ commands, events and messages don't reach the feature.
 ```
 Discord ──▶ main.go ──▶ core
                          ├─ slash command: HandleSlash finds the command, refuses
-                         │  strangers if it's owner only, and calls its function
+                         │  whoever it isn't for, and calls its function
                          ├─ message: HandleMessage asks each feature in the order of
                          │  the list, until one has handled it (the filter deletes
                          │  it, so it earns no XP)

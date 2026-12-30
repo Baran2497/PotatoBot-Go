@@ -34,6 +34,8 @@ Restart the bot, and the command is there. What you'll use most:
 | | |
 |---|---|
 | `core.Cmd` / `core.OwnerCmd` | a command for everyone / only for the bot's owner (checked for you) |
+| `core.ModCmd` | a command for moderators too: say which subcommands. Before doing something to a member, ask `b.Target` whether they may |
+| `b.LogAction` | write something in the server's moderation log |
 | `core.OptStr`, `OptInt`, `OptUser`, `OptChannel` | what people can fill in. Read it with `c.Data.OptString("name")` and so on |
 | `core.Sub` | a command inside a command, like `/mod kick`. `c.Sub()` says which one was used |
 | `c.OK`, `c.Fail`, `c.Result(text, err)` | answer. `Fail` is only seen by the one who asked |

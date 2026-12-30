@@ -12,7 +12,7 @@ Created and maintained by **Baran2497** ([GitHub](https://github.com/Baran2497))
 - **Music** from YouTube, SoundCloud, Spotify links and more, with a queue and a blacklist
 - **Ranking:** XP for chatting, level-up pictures, rank cards and a leaderboard
 - **Swear & slur filter** that sees through leetspeak, spacing and lookalike letters
-- **Moderation** and server lockdown, for the bot's owner only
+- **Moderation** and server lockdown, for you and the [moderators](docs/using.md#moderators) you choose, with a log
 - **Presence:** the status below the bot's name, with live numbers, taking turns
 - **A dashboard** for phone and computer, also from the internet. `/panel` gives each person a private link: members
   control the music, you control everything

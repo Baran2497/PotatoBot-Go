@@ -16,18 +16,64 @@ Everything is a slash command: type `/` in Discord to see them all.
 | `/panel` | your private link to the [dashboard](dashboard.md) |
 | `/help` `/ping` `/facts` | list the commands, check the bot is working, a fun fact |
 
+**Moderators** (people with a role you choose, [see below](#moderators)) and the owner
+
+| command | what it does |
+| --- | --- |
+| `/mod kick` `ban` `unban` `timeout` `untimeout` | moderate a member |
+| `/mod purge` `slowmode` `lock` `unlock` | clean up or quiet down a channel |
+| `/lockdown on` / `off` | stop everyone except the owner, admins and whoever started it from typing, then restore the old permissions |
+| `/filter warnings` `clearwarnings` | see or clear someone's swear warnings |
+
 **Owner only** (the user in `OWNER_ID`)
 
 | command | what it does |
 | --- | --- |
 | `/rank change` `addlevels` `removelevels` `addxp` `removexp` `setxp` `reset` `xpmultiplier` | change one person's rank |
 | `/rank serverxp` `registerall` `giverandom` `resetall` | change the whole server's ranks |
-| `/lockdown on` / `off` | stop everyone except the owner and admins from typing, then restore the old permissions |
-| `/mod kick` `ban` `unban` `timeout` `untimeout` `purge` `slowmode` `lock` `unlock` `say` | moderation |
-| `/filter warnings` `clearwarnings` `block` `allow` | manage the swear filter |
+| `/staff add` `remove` `log` `show` | choose the moderators and the log channel |
+| `/mod say` | write as the bot |
+| `/filter block` `allow` | change the swear filter's words |
 
-Everyone can see the owner commands in the `/` list, but they only work for the owner. To hide them:
+Everyone can see all commands in the `/` list, but they only work for those who may use them. To hide them:
 Server Settings → Integrations → your bot.
+
+## Moderators
+
+So others can moderate while you're away:
+
+1. In Discord, make a role for them, for example "Moderators", and put it **above** the roles of normal members.
+   The bot's own role must be above everyone it should kick, ban or time out.
+2. Type `/staff add` and choose the role. Or do it on the dashboard's **Moderation** page.
+3. Type `/staff log` and choose a **private** channel for the [log](#moderation-log).
+
+Without a moderator role, only you can moderate. Every server has its own list.
+
+**Anyone who can give people the role in Discord can make moderators.** That's everyone with Discord's "Manage Roles"
+permission and a role above it.
+
+What moderators **can't** do:
+
+- Kick, ban, time out, or clear the warnings of: themselves, the bot, you, the server's owner, administrators, other
+  moderators, or anyone whose highest role isn't below their own.
+- Change a channel they can't see.
+- Use the owner's commands, or do more on the dashboard than other members.
+
+The bot checks this every time, so someone who loses the role can't moderate from that moment on. The swear filter
+applies to moderators too.
+
+### Moderation log
+
+With a log channel, the bot posts there what was done, to whom, by whom and why. That's everything done with `/mod`,
+`/lockdown`, `/filter` and `/staff`, the same things done on the dashboard, and what the swear filter does. Swear words
+are starred out, and words you block or allow are hidden until someone clicks on them.
+
+- **Make the channel private.** It has names, reasons and removed messages in it. The bot warns you if everyone can
+  read it.
+- The bot needs **View Channel**, **Send Messages** and **Embed Links** there.
+- The channel is the only copy. A moderator who can see it can also empty it with `/mod purge`. That's logged too, but
+  what was there is gone. If you don't want that, hide the channel from them.
+- `/staff log` without a channel switches the log off.
 
 ## Music
 
@@ -67,7 +113,7 @@ pages.
 ## Swear filter
 
 A message with a swear word is deleted and posted again with the word starred out, and its author gets a warning. By
-default, the third warning is a **kick**. Change that in the dashboard's settings. The owner isn't filtered.
+default, the third warning is a **kick**. Change that in the dashboard's settings. The owner isn't filtered, moderators are.
 
 ## Presence
 
@@ -103,6 +149,8 @@ If your server has a text channel called `member-log`, the bot greets new member
 | Windows: "didn't install correctly" | restart the PC, then run `install.bat` again |
 | Windows: antivirus blocks `potatobot.exe` | it was just built on your PC, so antivirus programs don't know it; allow it if you trust the code |
 | "Only the bot owner can use this command" | `OWNER_ID` must be **your** user ID, not the bot's; then restart |
+| "Only moderators and the bot owner can use this command" | their role isn't chosen yet: `/staff show` lists the ones that are |
+| Nothing shows up in the log | `/staff show` says what's wrong with the channel |
 | Songs stop playing | YouTube changed something: update the programs in the dashboard's settings, or run the installer again |
 | "I can't do that" on moderation commands | move the bot's role higher, and check its permissions |
 | The dashboard's port is a different one each time | another program uses its port: change `panel_port` in `config.json` |

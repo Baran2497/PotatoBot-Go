@@ -25,6 +25,13 @@
 - The code is split into features, with [a small one to copy](docs/add-a-feature.md).
 - Files for [Docker](docs/hosting.md#docker). They're new, and nobody has run a real bot with them yet.
 
+**Moderators**
+
+- Choose roles that can moderate, for each server, with `/staff` or on the dashboard. They can use `/mod` (except
+  `say`), `/lockdown`, and see and clear swear warnings, but not against you, admins, each other or higher roles.
+- Choose a channel for the moderation log: who did what, to whom and why.
+- If you choose nothing, everything stays as it was: only you can moderate. [How it works](docs/using.md#moderators)
+
 **Smaller things**
 
 - The bot's status in Discord is set on the dashboard, with live numbers and presets that take turns.

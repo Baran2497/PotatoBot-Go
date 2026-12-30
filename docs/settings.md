@@ -6,7 +6,7 @@ changing them. What you leave out has a default.
 | key | meaning |
 | --- | --- |
 | `TOKEN` | bot token. The `DISCORD_TOKEN` environment variable overrides it |
-| `OWNER_ID` | your Discord user ID. The owner can use every command and isn't filtered |
+| `OWNER_ID` | your Discord user ID. The owner can use every command, isn't filtered, and chooses the [moderators](using.md#moderators) |
 | `maximum_leaderboard` | how many people the leaderboard shows (at least 10) |
 | `embedcolor` | color of messages and rank cards |
 | `xp_cooldown_seconds` | minimum time between messages that earn XP |
