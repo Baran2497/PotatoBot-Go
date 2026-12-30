@@ -6,14 +6,7 @@ use crate::{api::*, format::welcome, state::*, ui::*};
 pub fn Welcome() -> impl IntoView {
     let app = app();
     app.show_log.set(false);
-    let server = LocalResource::new(move || {
-        let request = Request {
-            guild: app.guild.get(),
-            ..Default::default()
-        };
-        async move { call::<Server>(op::SERVER, &request.into()).await }
-    });
-    let changed = Callback::new(move |_: Reply| server.refetch());
+    let (server, changed) = app.remember::<Server>(op::SERVER, move || app.here());
     // each part only changes when its own data does, so what's typed stays
     let greeting = Memo::new(move |_| server.get().map(|s| s.map(|s| (s.greeting, s.channels, s.members))));
     let role = Memo::new(move |_| server.get().map(|s| s.map(|s| (s.new_role, s.roles))));
@@ -29,15 +22,15 @@ pub fn Welcome() -> impl IntoView {
                 <Show when=move || app.on("welcome")>
                     <Card title="New members">
                         {move || view! { <Problems list=problems.get().0/> }}
-                        {move || loaded(greeting.get(), |(greeting, channels, members)| view! { <Message greeting=greeting channels=channels members=members changed=changed/> })}
+                        {form(greeting, changed, |(greeting, channels, members), changed| view! { <Message greeting=greeting channels=channels members=members changed=changed/> })}
                         <h3>"Role"</h3>
-                        {move || loaded(role.get(), |(chosen, roles)| view! { <NewRole chosen=chosen roles=roles changed=changed/> })}
+                        {form(role, changed, |(chosen, roles), changed| view! { <NewRole chosen=chosen roles=roles changed=changed/> })}
                     </Card>
                 </Show>
                 <Show when=move || app.on("roles")>
                     <Card title="Pick-your-own roles">
                         {move || view! { <Problems list=problems.get().1/> }}
-                        {move || loaded(menu.get(), |(menu, channels, roles)| view! { <Menu menu=menu channels=channels roles=roles changed=changed/> })}
+                        {form(menu, changed, |(menu, channels, roles), changed| view! { <Menu menu=menu channels=channels roles=roles changed=changed/> })}
                     </Card>
                 </Show>
             </div>
@@ -66,11 +59,11 @@ fn Message(greeting: Option<Greeting>, channels: Vec<Named>, members: i64, chang
     let channel = known(&channels, old.channel);
     view! {
         <Toggle on=on change=move |v| on.set(v) title="Welcome message" text="Greets everyone who joins the server."/>
-        {never.then(|| view! { <p class="muted">"Until you save something here, new members are greeted in the channel called member-log, if there is one."</p> })}
+        {never.then(|| view! { <p class="muted">"Until you save, new members are greeted in the channel member-log, if there is one."</p> })}
         <Field label="Channel">
             <select id="welcome-channel" bind:value=channel><option value="">"Choose a channel"</option>{channel_options(channels)}</select>
         </Field>
-        <Field label="Message" hint="{user} is the new member, {server} the server's name, {members} how many people are in it.">
+        <Field label="Message" hint="{user}: the new member, {server}: the server, {members}: how many people.">
             <textarea id="welcome-text" rows="3" maxlength="2000" bind:value=text></textarea>
         </Field>
         <div class="field"><span>"Preview"</span><p class="preview">{move || welcome(&text.read(), &app.guild_name(), members)}</p></div>
@@ -135,7 +128,7 @@ fn Menu(menu: Option<RoleMenu>, channels: Vec<Named>, roles: Vec<Role>, changed:
     let count = picked.clone();
     let none = shown.is_empty();
     view! {
-        <p class="muted">"The bot posts a message with a button for each role. People press one to get the role, and again to remove it."</p>
+        <p class="muted">"A message with a button for each role: press to get it, again to remove it."</p>
         <Field label="Channel">
             <select id="menu-channel" bind:value=channel><option value="">"Choose a channel"</option>{channel_options(channels)}</select>
         </Field>
@@ -157,6 +150,6 @@ fn Menu(menu: Option<RoleMenu>, channels: Vec<Named>, roles: Vec<Role>, changed:
                     ask=move |_| ("Remove the message?".into(), "It's deleted on Discord. Everyone keeps the roles they picked.".into(), "Remove")>"Remove it"</Act>
             })}
         </div>
-        {posted.then(|| view! { <p class="muted">"If the message was deleted on Discord, save again to post a new one."</p> })}
+        {posted.then(|| view! { <p class="muted">"Deleted on Discord? Save again to post a new one."</p> })}
     }
 }

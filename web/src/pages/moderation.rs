@@ -7,14 +7,7 @@ use crate::{api::*, state::*, ui::*};
 pub fn Moderation() -> impl IntoView {
     let app = app();
     app.show_log.set(false);
-    let server = LocalResource::new(move || {
-        let request = Request {
-            guild: app.guild.get(),
-            ..Default::default()
-        };
-        async move { call::<Server>(op::SERVER, &request.into()).await }
-    });
-    let changed = Callback::new(move |_: Reply| server.refetch());
+    let (server, changed) = app.remember::<Server>(op::SERVER, move || app.here());
     // each part only changes when its own data does, so what's typed stays
     let channels = Memo::new(move |_| server.get().map(|s| s.map(|s| s.channels)));
     let locked = Memo::new(move |_| server.get().and_then(Result::ok).map(|s| s.lockdown));
@@ -31,9 +24,9 @@ pub fn Moderation() -> impl IntoView {
         <Show when=move || app.online() && !app.guild.read().is_empty() fallback=|| view! { <Empty icon="power" title="Not available now" text="The bot has to be online and in a server."/> }>
             <p class="muted">"To kick, ban or time out someone, open them on the " <a href="#members">"Members"</a> " page."</p>
             <div class="grid">
-                <Card title="Moderators and log">{move || loaded(staff.get(), |(roles, log, warnings)| view! { <Staff roles=roles log=log warnings=warnings channels=channels changed=changed/> })}</Card>
+                <Card title="Moderators and log">{form(staff, changed, move |(roles, log, warnings), changed| view! { <Staff roles=roles log=log warnings=warnings channels=channels changed=changed/> })}</Card>
                 <Show when=move || app.on("moderation")>
-                    <Card title="Channels">{move || loaded(channels.get(), |c| view! { <Channel channels=c/> })}</Card>
+                    <Card title="Channels">{form(channels, changed, |c, _| view! { <Channel channels=c/> })}</Card>
                     <div class="stack">
                         <Card title="Lockdown">
                             {move || match locked.get() {
@@ -43,7 +36,7 @@ pub fn Moderation() -> impl IntoView {
                                     <Act op=op::LOCKDOWN class="main" done=changed request=move |_| Ok(Request { guild: app.guild.get_untracked(), ..Default::default() }.into())>"End the lockdown"</Act>
                                 }.into_any(),
                                 Some(false) => view! {
-                                    <p>"In an emergency: stops everyone except the owner and admins from typing, in every channel."</p>
+                                    <p>"Stops everyone except the owner and admins from typing, in every channel."</p>
                                     <Act op=op::LOCKDOWN class="bad" done=changed request=move |_| Ok(Request { guild: app.guild.get_untracked(), on: true, ..Default::default() }.into())
                                         ask=move |_| ("Start a lockdown?".into(), format!("Only the owner and admins can type in {} until you end it.", app.guild_name()), "Start the lockdown")>"Start a lockdown"</Act>
                                 }.into_any(),
@@ -131,7 +124,7 @@ fn Staff(
     });
     let none = mods.is_empty();
     view! {
-        <p class="muted">"People with a moderator role can kick, ban, time out, clean up channels and start a lockdown with commands in Discord. They can't do any of that here: on this dashboard, members can only control the music, and everything else is yours alone."</p>
+        <p class="muted">"Moderators use commands in Discord. On this dashboard, they can only control the music."</p>
         <Problems list=warnings/>
         <h3>"Moderator roles"</h3>
         {none.then(|| view! { <p class="muted">"None yet: only you can moderate."</p> })}
@@ -189,7 +182,7 @@ fn Words(words: Memo<(Vec<String>, Vec<String>)>, changed: Callback<Reply>) -> i
     };
     view! {
         <Card title="Swear filter words">
-            <p class="muted">"The bot knows many swear words already. Add your own, or allow one it shouldn't remove."</p>
+            <p class="muted">"Block more words, or allow one the bot shouldn't remove."</p>
             <div class="fields">
                 <Field label="Word"><input id="word" maxlength="100" autocomplete="off" bind:value=word/></Field>
                 <Act op=op::FILTER done=added request=send("block")>"Block"</Act>
@@ -203,13 +196,7 @@ fn Words(words: Memo<(Vec<String>, Vec<String>)>, changed: Callback<Reply>) -> i
 #[component]
 fn Bans() -> impl IntoView {
     let app = app();
-    let bans = LocalResource::new(move || {
-        let request = Request {
-            guild: app.guild.get(),
-            ..Default::default()
-        };
-        async move { call::<Vec<Named>>(op::BANS, &request.into()).await }
-    });
+    let (bans, changed) = app.remember::<Vec<Named>>(op::BANS, move || app.here());
     let show = move |all: Vec<Named>| {
         if all.is_empty() {
             view! { <p class="muted">"Nobody is banned."</p> }.into_any()
@@ -217,7 +204,7 @@ fn Bans() -> impl IntoView {
             view! { <ul class="songs tall">{all.into_iter().map(|u| {
             let id = u.id.clone();
             view! { <li><Picture src=u.icon class="round" icon="members"/><span class="song"><b>{u.name}</b><span class="muted">{u.note}</span></span>
-                <Act op=op::MOD done=move |_| bans.refetch() request=move |_| Ok(Request { guild: app.guild.get_untracked(), user: id.clone(), action: "unban".into(), ..Default::default() }.into())>"Unban"</Act></li> }
+                <Act op=op::MOD done=changed request=move |_| Ok(Request { guild: app.guild.get_untracked(), user: id.clone(), action: "unban".into(), ..Default::default() }.into())>"Unban"</Act></li> }
         }).collect_view()}</ul> }.into_any()
         }
     };

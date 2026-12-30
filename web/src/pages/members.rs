@@ -27,21 +27,9 @@ fn List() -> impl IntoView {
     let app = app();
     let text = RwSignal::new(String::new());
     let asked = RwSignal::new(String::new());
-    let list = LocalResource::new(move || {
-        let request = Request {
-            guild: app.guild.get(),
-            text: asked.get(),
-            ..Default::default()
-        };
-        async move { call::<crate::api::Members>(op::MEMBERS, &request.into()).await }
-    });
-    // another server has other members
-    Effect::new(move |before: Option<String>| {
-        let guild = app.guild.get();
-        if before.is_some_and(|b| b != guild) {
-            app.member.set(String::new());
-        }
-        guild
+    let (list, _) = app.remember::<crate::api::Members>(op::MEMBERS, move || {
+        let text = asked.get();
+        app.here().map(|r| Request { text, ..r })
     });
     let typing = move |_| {
         spawn_local(async move {
@@ -84,42 +72,31 @@ fn List() -> impl IntoView {
 #[component]
 fn Detail() -> impl IntoView {
     let app = app();
-    let again = RwSignal::new(0);
-    let person = LocalResource::new(move || {
-        again.track();
-        let request = Request {
-            guild: app.guild.get_untracked(),
-            user: app.member.get(),
-            ..Default::default()
-        };
-        async move {
-            if request.user.is_empty() {
-                return Ok(None);
-            }
-            call::<Person>(op::MEMBER, &request.into()).await.map(Some)
-        }
+    let (person, again) = app.remember::<Person>(op::MEMBER, move || {
+        let user = app.member.get();
+        app.here().filter(|_| !user.is_empty()).map(|r| Request { user, ..r })
     });
     // the forms stay as they are while the numbers next to them change
     let known = Memo::new(move |_| {
         person.get().map(|p| {
-            p.map(|p| p.map(|p| (p.id, p.name, p.tag, p.avatar, p.bot, p.owner)))
+            p.map(|p| (p.id, p.name, p.tag, p.avatar, p.bot, p.owner))
                 .map_err(|e| e.text)
         })
     });
-    let now = Signal::derive(move || person.get().and_then(Result::ok).flatten().unwrap_or_default());
+    let now = Signal::derive(move || person.get().and_then(Result::ok).unwrap_or_default());
     // Discord reports some changes a moment later
-    let changed = Callback::new(move |_: Reply| {
-        again.try_update(|n| *n += 1);
+    let changed = Callback::new(move |r: Reply| {
+        again.run(r);
         spawn_local(async move {
             TimeoutFuture::new(1_500).await;
-            again.try_update(|n| *n += 1);
+            again.try_run(Reply::default());
         });
     });
     move || {
         match (app.member.read().is_empty(), known.get()) {
         (true, _) => view! { <Card class="wide-only"><Empty icon="members" title="Choose a member" text="Then you see their level and what you can do."/></Card> }.into_any(),
         (_, Some(Err(text))) => view! { <Card><Back/><Empty icon="alert" title="That didn't work" text=text/></Card> }.into_any(),
-        (_, Some(Ok(Some((id, name, tag, avatar, bot, owner))))) if id == app.member.get() => {
+        (_, Some(Ok((id, name, tag, avatar, bot, owner)))) if id == app.member.get() => {
             let title = name.clone();
             let (to_moderate, to_rank) = (name.clone(), name);
             view! {
@@ -216,15 +193,14 @@ fn Moderate(name: String, now: Signal<Person>, changed: Callback<Reply>) -> impl
 #[component]
 fn Rank(name: String, now: Signal<Person>, changed: Callback<Reply>) -> impl IntoView {
     let app = app();
-    let first = now.get_untracked().rank;
     let (xp, levels) = (RwSignal::new(String::new()), RwSignal::new(String::new()));
-    let (level, points) = (
-        RwSignal::new(first.level.to_string()),
-        RwSignal::new(first.xp.to_string()),
-    );
-    let speed = RwSignal::new(first.multiplier.to_string());
+    let (level, points) = (RwSignal::new(String::new()), RwSignal::new(String::new()));
+    let speed = RwSignal::new(String::new());
     let keep = RwSignal::new(true);
     let rank = Memo::new(move |_| now.get().rank);
+    follow(level, move || rank.get().level.to_string());
+    follow(points, move || rank.get().xp.to_string());
+    follow(speed, move || rank.get().multiplier.to_string());
     let part = move || {
         let r = rank.get();
         if r.needed > 0 {

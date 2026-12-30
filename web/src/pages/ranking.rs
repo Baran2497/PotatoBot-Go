@@ -17,37 +17,21 @@ pub fn Ranking() -> impl IntoView {
 #[component]
 fn Body() -> impl IntoView {
     let app = app();
-    let top = LocalResource::new(move || {
-        let request = Request {
-            guild: app.guild.get(),
-            ..Default::default()
-        };
-        async move { call::<Members>(op::MEMBERS, &request.into()).await }
-    });
+    let (top, changed) = app.remember::<Members>(op::MEMBERS, move || app.here());
     let speed = RwSignal::new(String::new());
-    let server = LocalResource::new(move || {
-        let request = Request {
-            guild: app.guild.get(),
-            ..Default::default()
-        };
-        async move { call::<Server>(op::SERVER, &request.into()).await }
-    });
+    let (server, refetch) = app.remember::<Server>(op::SERVER, move || app.here());
     // each part only changes when its own data does, so what's typed stays
     let multiplier = Memo::new(move |_| server.get().and_then(Result::ok).map(|s| s.multiplier));
-    Effect::new(move |_| {
-        if let Some(m) = multiplier.get() {
-            speed.set(m.to_string());
-        }
+    follow(speed, move || {
+        multiplier.get().map(|m| m.to_string()).unwrap_or_default()
     });
     let rewards = Memo::new(move |_| server.get().map(|s| s.map(|s| (s.rewards, s.roles))));
-    let refetch = Callback::new(move |_: Reply| server.refetch());
     let random = RwSignal::new("5".to_string());
     let about = move |action: &str| Request {
         guild: app.guild.get_untracked(),
         action: action.into(),
         ..Default::default()
     };
-    let changed = Callback::new(move |_: Reply| top.refetch());
     let show = move |d: Members| {
         let people: Vec<Person> = d.members.into_iter().filter(|m| !m.bot).take(10).collect();
         view! { <ol class="songs">{people.into_iter().enumerate().map(|(i, m)| view! {
@@ -79,7 +63,7 @@ fn Body() -> impl IntoView {
                         ask=move |_| ("Reset everyone's rank?".into(), format!("EVERY member of {} goes back to level 1 with 0 XP. This can't be undone.", app.guild_name()), "Reset everyone")>"Reset everyone"</Act>
                 </div>
             </Card>
-            <Card title="Level rewards">{move || loaded(rewards.get(), |(rewards, roles)| view! { <Rewards rewards=rewards roles=roles changed=refetch/> })}</Card>
+            <Card title="Level rewards">{form(rewards, refetch, |(rewards, roles), changed| view! { <Rewards rewards=rewards roles=roles changed=changed/> })}</Card>
         </div>
     }
 }
@@ -106,7 +90,7 @@ fn Rewards(rewards: Vec<Reward>, roles: Vec<Role>, changed: Callback<Reply>) -> 
     }).collect_view();
     let free: Vec<_> = roles.iter().filter(|r| r.refused.is_empty()).cloned().collect();
     view! {
-        <p class="muted">"People get these roles when they reach the level. Whoever is there already gets them with their next message. The bot never takes one away."</p>
+        <p class="muted">"Given with the next message from that level on, and never taken away."</p>
         {none.then(|| view! { <p class="muted">"No rewards yet."</p> })}
         <ul class="list">{list}</ul>
         <div class="fields">

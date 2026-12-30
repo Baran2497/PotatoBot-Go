@@ -227,6 +227,46 @@ pub fn loaded<T: Clone + 'static, V: IntoView + 'static>(
     }
 }
 
+/// A form made from the server's data. Newer data waits while someone is filling it in.
+pub fn form<T, V>(
+    data: Memo<Answer<T>>,
+    changed: Callback<Reply>,
+    show: impl Fn(T, Callback<Reply>) -> V + Send + 'static,
+) -> impl IntoView
+where
+    T: Clone + PartialEq + Send + Sync + 'static,
+    V: IntoView + 'static,
+{
+    let shown = RwSignal::new(data.get_untracked());
+    let touched = RwSignal::new(false);
+    Effect::new(move |_| {
+        let new = data.get();
+        if touched.get_untracked() && new.is_some() {
+            return;
+        }
+        touched.set(false);
+        if *shown.read_untracked() != new {
+            shown.set(new);
+        }
+    });
+    let saved = Callback::new(move |r: Reply| {
+        touched.set(false);
+        changed.run(r);
+    });
+    view! { <div class="part" on:input=move |_| touched.set(true)>{move || loaded(shown.get(), |d| show(d, saved))}</div> }
+}
+
+/// Keeps a field at the server's value, unless someone changed what's in it.
+pub fn follow(field: RwSignal<String>, value: impl Fn() -> String + 'static) {
+    Effect::new(move |before: Option<String>| {
+        let new = value();
+        if before.is_none_or(|b| field.get_untracked() == b) {
+            field.set(new.clone());
+        }
+        new
+    });
+}
+
 /// A picture from the internet, or an icon if there's none or it doesn't load.
 #[component]
 pub fn Picture(
@@ -235,8 +275,10 @@ pub fn Picture(
     #[prop(default = "music")] icon: &'static str,
 ) -> impl IntoView {
     let broken = RwSignal::new(src.is_empty());
+    // YouTube adds black bars above and below
+    let bars = src.contains(".ytimg.com/");
     view! {
-        <span class=format!("picture {class}") aria-hidden="true">
+        <span class=format!("picture {class}") class:bars=bars aria-hidden="true">
             {move || if broken.get() {
                 view! { <Icon name=icon/> }.into_any()
             } else {
