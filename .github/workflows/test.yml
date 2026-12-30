@@ -25,12 +25,38 @@ jobs:
       - name: Tests
         run: |
           call scripts\windows-env.bat
-          go test -count=1 -tags nolibopusfile .
+          go test -count=1 -tags nolibopusfile ./...
       - name: start.bat stops with a clear message when there is no token
         run: |
           call start.bat < nul > out.txt 2>&1
           type out.txt
           findstr /c:"No bot token" out.txt
+      - name: gui.bat opens the dashboard, which can start and stop the bot
+        shell: pwsh
+        run: |
+          $fake = 'MTIzNDU2Nzg5MDEyMzQ1Njc4', 'abcdef', 'abcdefghijklmnopqrstuvwxyz0123' -join '.' # a made-up token
+          Set-Content config.json (Get-Content config.example.json -Raw).Replace('YOUR_BOT_TOKEN_HERE', $fake)
+          Remove-Item data\gui_url -ErrorAction SilentlyContinue
+          Start-Process cmd -ArgumentList '/c', 'gui.bat > gui.txt 2>&1'
+          for ($i = 0; $i -lt 90 -and -not (Test-Path data\gui_url); $i++) { Start-Sleep 1 }
+          $base, $key = (Get-Content data\gui_url -Raw).Trim() -split ' '
+          # like the start window: a login link that works once, swapped for a session
+          $link = Invoke-RestMethod "$base/local-link" -Method Post -Headers @{ 'X-Key' = $key }
+          $code = @{ code = ($link -split '#login=')[1] } | ConvertTo-Json
+          Invoke-RestMethod "$base/api/login" -Method Post -ContentType 'application/json' -Body $code -SessionVariable web
+          function Ask($op, $body = 'null') { Invoke-RestMethod "$base/api/$op" -Method Post -ContentType 'application/json' -Body $body -WebSession $web }
+          function State { (Ask live '{"log":0}').status.state }
+          $missing = (Ask setup).tools | Where-Object { -not $_.ok }
+          if ($missing) { throw "missing: $($missing.name)" }
+          Ask start
+          for ($i = 0; $i -lt 90 -and (State) -in 'building', 'starting'; $i++) { Start-Sleep 1 }
+          $s = Ask live '{"log":0}'; $s.status; $s.log
+          if (($s.log -join ' ') -notmatch 'token') { throw 'the bot did not run' }
+          Ask stop
+          if ((State) -ne 'stopped') { throw 'the bot did not stop' }
+          Ask quit
+          Start-Sleep 4
+          if (Get-Process potatobot, potatobot-gui -ErrorAction SilentlyContinue) { throw 'still running' }
   linux:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -39,7 +65,7 @@ jobs:
       - uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
-      - name: Install (the steps from the readme)
+      - name: Install (the steps from docs/install.md)
         run: |
           sudo apt-get update
           sudo apt-get install -y libopus-dev pkg-config ffmpeg
@@ -50,7 +76,34 @@ jobs:
         run: |
           export PKG_CONFIG_PATH="$HOME/.local/lib/pkgconfig"
           test -z "$(gofmt -l .)"
-          go vet -tags nolibopusfile .
-          go test -race -count=1 -tags nolibopusfile .
+          go vet -tags nolibopusfile ./...
+          go test -race -count=1 -tags nolibopusfile ./...
       - name: start.command stops with a clear message when there is no token
         run: ./start.command 2>&1 | tee out.txt; grep "No bot token" out.txt
+  website:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - name: Rust and Trunk
+        run: |
+          rustup toolchain install stable --profile minimal --component rustfmt,clippy --target wasm32-unknown-unknown
+          rustup default stable
+          curl -fsSLo trunk.tar.gz https://github.com/trunk-rs/trunk/releases/download/v0.22.3/trunk-x86_64-unknown-linux-gnu.tar.gz
+          echo "755255661b7742c87dcf7f966d71c5b0b36cc45ab937305f3a5d297c46f5e797  trunk.tar.gz" | sha256sum -c
+          tar -xzf trunk.tar.gz -C "$HOME/.cargo/bin" && rm trunk.tar.gz
+      - name: Check and build the dashboard's website
+        run: web/build.sh
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - run: docker compose build
+      - name: Everything it needs is in it
+        run: docker compose run --rm bot sh -c 'ffmpeg -version && yt-dlp --version && deno --version && cloudflared --version && ldd potatobot' 2>&1 | tee out.txt; ! grep "not found" out.txt
+      - name: It stops with a clear message when there is no token
+        run: docker compose run --rm bot 2>&1 | tee out.txt; grep "No bot token" out.txt

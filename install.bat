@@ -60,7 +60,7 @@ for %%T in (go ffmpeg yt-dlp gcc pkg-config) do (
   )
 )
 where cloudflared >nul 2>&1
-if errorlevel 1 echo   Note: without cloudflared the web music panel only works on this PC.
+if errorlevel 1 echo   Note: without cloudflared the dashboard only works on this PC.
 
 echo.
 echo [3/5] Discord voice encryption (libdave)
@@ -95,7 +95,7 @@ echo   1. Open config.json with Notepad. Put in your bot TOKEN and your Discord 
 echo   2. In the Discord Developer Portal, turn ON Message Content Intent and Server Members Intent.
 echo   3. Double-click start.bat
 echo.
-pause
+if not defined POTATOBOT_GUI pause
 exit /b 0
 
 :tool
@@ -131,5 +131,5 @@ exit /b 0
 echo.
 echo   ERROR: %ERR%
 echo.
-pause
+if not defined POTATOBOT_GUI pause
 exit /b 1

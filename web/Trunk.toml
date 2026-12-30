@@ -1,0 +1,9 @@
+[build]
+target = "index.html"
+dist = "dist"
+release = true
+minify = "on_release"
+no_sri = true
+
+[watch]
+ignore = ["dist"]

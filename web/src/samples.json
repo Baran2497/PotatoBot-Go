@@ -1,0 +1,328 @@
+{
+	"Blocked": {
+		"id": "x",
+		"match": "x",
+		"title": "x",
+		"artist": "x",
+		"platform": "x",
+		"url": "x",
+		"reason": "x",
+		"added": "2026-01-02T03:04:05Z"
+	},
+	"Change": {
+		"token": "x",
+		"owner_id": "x",
+		"punishment": "x",
+		"max_warnings": 7,
+		"timeout_minutes": 7,
+		"tunnel": true,
+		"color": "x",
+		"name": "x",
+		"emoji": "x",
+		"link": "x",
+		"fact": "x",
+		"features": {
+			"x": true
+		}
+	},
+	"Hello": {
+		"name": "x",
+		"emoji": "x",
+		"link": "x",
+		"discord_login": true,
+		"me": {
+			"name": "x",
+			"guild": "x",
+			"owner": true,
+			"local": true
+		}
+	},
+	"Live": {
+		"status": {
+			"state": "x",
+			"note": "x",
+			"address": "x",
+			"features": {
+				"x": true
+			}
+		},
+		"music": {
+			"channel": "x",
+			"yours": true,
+			"channels": [
+				{
+					"id": "x",
+					"name": "x",
+					"listeners": 7
+				}
+			],
+			"current": {
+				"title": "x",
+				"artist": "x",
+				"song": "x",
+				"by": "x",
+				"url": "x",
+				"match_url": "x",
+				"cover": "x",
+				"platform": "x",
+				"duration": 7,
+				"requested_by": "x",
+				"blocked": true
+			},
+			"queue": [
+				{
+					"title": "x",
+					"artist": "x",
+					"song": "x",
+					"by": "x",
+					"url": "x",
+					"match_url": "x",
+					"cover": "x",
+					"platform": "x",
+					"duration": 7,
+					"requested_by": "x",
+					"blocked": true
+				}
+			],
+			"volume": 7,
+			"paused": true,
+			"position": 7
+		},
+		"presence": {
+			"status": "x",
+			"activity": {
+				"kind": "x",
+				"text": "x",
+				"link": "x"
+			},
+			"presets": [
+				{
+					"id": "x",
+					"name": "x",
+					"on": true,
+					"activity": {
+						"kind": "x",
+						"text": "x",
+						"link": "x"
+					}
+				}
+			],
+			"rotation": {
+				"on": true,
+				"random": true,
+				"interval": 7
+			},
+			"variables": [
+				{
+					"name": "x",
+					"what": "x"
+				}
+			],
+			"max_text": 7,
+			"min_interval": 7,
+			"max_interval": 7,
+			"now": {
+				"active": {
+					"kind": "x",
+					"text": "x",
+					"link": "x"
+				},
+				"status": "x",
+				"preset": "x",
+				"name": "x",
+				"rotates": true,
+				"paused": true,
+				"next_in": 7,
+				"waiting": true,
+				"error": "x",
+				"values": {
+					"x": "x"
+				}
+			},
+			"bot": {
+				"id": "x",
+				"name": "x",
+				"note": "x",
+				"icon": "x"
+			}
+		},
+		"log": [
+			"x"
+		],
+		"log_next": 7,
+		"seen": {
+			"status": "x",
+			"music": "x",
+			"presence": "x"
+		}
+	},
+	"Members": {
+		"total": 7,
+		"members": [
+			{
+				"id": "x",
+				"name": "x",
+				"tag": "x",
+				"avatar": "x",
+				"bot": true,
+				"owner": true,
+				"rank": {
+					"level": 7,
+					"xp": 7,
+					"needed": 7,
+					"multiplier": 1.5,
+					"position": 7
+				},
+				"warnings": 7,
+				"timeout": "2026-01-02T03:04:05Z"
+			}
+		]
+	},
+	"Named": {
+		"id": "x",
+		"name": "x",
+		"note": "x",
+		"icon": "x"
+	},
+	"Reply": {
+		"text": "x",
+		"after": {
+			"level": 7,
+			"xp": 7,
+			"needed": 7,
+			"multiplier": 1.5,
+			"position": 7
+		}
+	},
+	"Request": {
+		"code": "x",
+		"guild": "x",
+		"user": "x",
+		"channel": "x",
+		"action": "x",
+		"text": "x",
+		"reason": "x",
+		"amount": 7,
+		"level": 7,
+		"xp": 7,
+		"multiplier": 1.5,
+		"on": true,
+		"keep_xp": true,
+		"entry": "x",
+		"match": "x",
+		"link": "x",
+		"match_url": "x",
+		"title": "x",
+		"artist": "x",
+		"status": "x",
+		"kind": "x",
+		"name": "x",
+		"by": 7,
+		"random": true,
+		"interval": 7
+	},
+	"Server": {
+		"channels": [
+			{
+				"id": "x",
+				"name": "x",
+				"note": "x",
+				"icon": "x"
+			}
+		],
+		"lockdown": true,
+		"multiplier": 1.5,
+		"block": [
+			"x"
+		],
+		"allow": [
+			"x"
+		]
+	},
+	"Setup": {
+		"error": "x",
+		"token_set": true,
+		"app_id": "x",
+		"owner_id": "x",
+		"punishment": "x",
+		"max_warnings": 7,
+		"timeout_minutes": 7,
+		"tunnel": true,
+		"color": "x",
+		"name": "x",
+		"emoji": "x",
+		"link": "x",
+		"fact": "x",
+		"features": [
+			{
+				"id": "x",
+				"title": "x",
+				"what": "x",
+				"on": true
+			}
+		],
+		"tools": [
+			{
+				"name": "x",
+				"what": "x",
+				"ok": true,
+				"optional": true
+			}
+		],
+		"can_install": true
+	},
+	"Song": {
+		"title": "x",
+		"artist": "x",
+		"song": "x",
+		"by": "x",
+		"url": "x",
+		"match_url": "x",
+		"cover": "x",
+		"platform": "x",
+		"duration": 7,
+		"requested_by": "x",
+		"blocked": true
+	},
+	"Watch": {
+		"guild": "x",
+		"music": true,
+		"presence": true,
+		"log": 7,
+		"seen": {
+			"status": "x",
+			"music": "x",
+			"presence": "x"
+		}
+	},
+	"ops": [
+		"bans",
+		"blacklist",
+		"filter",
+		"hello",
+		"install",
+		"live",
+		"lockdown",
+		"login",
+		"logout",
+		"logout_all",
+		"member",
+		"members",
+		"mod",
+		"music",
+		"play",
+		"player",
+		"presence",
+		"quit",
+		"rank",
+		"save",
+		"search",
+		"server",
+		"serverrank",
+		"servers",
+		"setup",
+		"start",
+		"stop",
+		"warnings"
+	]
+}

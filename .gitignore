@@ -1,6 +1,7 @@
 # ---- Secrets: anyone who gets these can take over your bot or accounts ----
 # every config file except the example (also copies like config.backup.json)
 config*.json
+config*.tmp
 !config.example.json
 .env*
 *.pem
@@ -42,11 +43,20 @@ logs/
 *.test
 *.out
 /.deps/
+/web/target/
+/web/dist/.*
+# song pieces yt-dlp leaves behind when a song is skipped
+/--Frag*
+/-.*
 
-# ---- Editors and operating systems ----
+# knowledge graph made by /graphify (contains paths on your computer)
+/graphify-out/
+
+# ---- Editors, AI tools and operating systems ----
 .vscode/
 .idea/
 .claude/
+/CLAUDE.md
 .DS_Store
 Thumbs.db
 desktop.ini

@@ -1,235 +1,88 @@
 # 🥔 PotatoBot
 
-An open source Discord bot you host yourself, written in Go. **Public beta:** it works, but expect
-rough edges. Bug reports and pull requests are welcome.
+An open source Discord bot you host yourself, with a dashboard to control all of it. Use it as it is, or as a
+**template for your own bot**. Written in Go, the dashboard's interface in Rust.
+
+**Public beta:** it works, but expect rough edges. Bug reports and pull requests are welcome.
 
 Created and maintained by **Baran2497** ([GitHub](https://github.com/Baran2497)), **id9430** on Discord.
 
-- **Ranking:** XP for chatting, level-up images, rank cards and a leaderboard
-- **Music:** YouTube, SoundCloud, Spotify links and more, with a web panel to control the queue
+![The dashboard's music page](docs/pictures/dashboard.png)
+
+- **Music** from YouTube, SoundCloud, Spotify links and more, with a queue and a blacklist
+- **Ranking:** XP for chatting, level-up pictures, rank cards and a leaderboard
 - **Swear & slur filter** that sees through leetspeak, spacing and lookalike letters
 - **Moderation** and server lockdown, for the bot's owner only
+- **Presence:** the status below the bot's name, with live numbers, taking turns
+- **A dashboard** for phone and computer, also from the internet. `/panel` gives each person a private link: members
+  control the music, you control everything
+- **Yours:** switch off what you don't need, and change the name, colours and commands
 
-## Where your token and owner ID go
+New here since the first beta, and how to update: [what's new](CHANGELOG.md).
 
-Both go in **`config.json`**, in the same folder as this readme:
+## Quick start
 
-```json
-{
-    "TOKEN": "YOUR_BOT_TOKEN_HERE",
-    "OWNER_ID": "YOUR_DISCORD_USER_ID_HERE",
-    ...
-}
-```
+You need a computer with Windows, macOS or Linux, a Discord account, and about ten minutes.
 
-| | what it is | where to get it |
-| --- | --- | --- |
-| `TOKEN` | your bot's password | [Discord Developer Portal](https://discord.com/developers/applications) → your application → **Bot** → **Reset Token** |
-| `OWNER_ID` | **your own** Discord user ID, which makes you the bot's owner | Discord → Settings → Advanced → turn on **Developer Mode**, then right-click your name → **Copy User ID** |
+1. Press **Code → Download ZIP** on [GitHub](https://github.com/Baran2497/PotatoBot-Go) and extract it. Want your
+   own version of the code? Press **Fork** instead.
+2. Open **`gui.bat`** (Windows) or **`gui.command`** (macOS, Linux) in the extracted folder.
+3. The dashboard opens in your browser and guides you through the rest: creating the bot, installing what it needs,
+   inviting it and starting it.
 
-Keep the quotes around both. `config.json` doesn't exist until the installer (or you) copies it from
-`config.example.json`.
-
-> ⚠️ **Never share your token or commit `config.json`.** Anyone with the token controls your bot. Git
-> ignores `config.json` and `data/`, but GitHub's "upload files" page doesn't. If a token ever leaks,
-> press **Reset Token** right away.
-
-## Setup
-
-### 1. Create the bot (everyone)
-
-1. In the [Developer Portal](https://discord.com/developers/applications), press **New Application**.
-   Use a new one: PotatoBot removes other global commands from the application it runs on.
-2. On its **Bot** page, turn on **Message Content Intent** and **Server Members Intent**.
-3. Still on that page, press **Reset Token** and copy the token. You'll need it in step 3.
-4. Put your application's ID (**General Information** page) in this link and open it to invite the bot:
-   ```
-   https://discord.com/oauth2/authorize?client_id=YOUR_APPLICATION_ID&scope=bot+applications.commands&permissions=1375198112790
-   ```
-5. In your server's Settings → Roles, drag the bot's role **above** the roles it should moderate.
+Then type `/play` or `/help` in your server. Keep the PotatoBot window open: closing it stops the bot. Closing the
+browser is fine.
 
 <details>
-<summary>Permissions in that invite link</summary>
+<summary>Something in the way?</summary>
 
-View Channels, Send Messages, Send Messages in Threads, Read Message History, Embed Links, Attach Files,
-Manage Messages, Manage Webhooks, Manage Roles, Manage Channels, Kick Members, Ban Members, Moderate
-Members (timeouts), Connect, Speak.
+- **Windows shows "Windows protected your PC"?** Press **More info → Run anyway**.
+- **macOS blocks `gui.command`?** Open Terminal, type `bash ` (with a space), drag the file into the window and
+  press Enter.
+- **Linux:** install the programs [by hand](docs/install.md#linux) first; the dashboard does the rest.
+- More in [Problems?](docs/using.md#problems)
 </details>
 
-### 2. Install it on your computer
+From then on, `start.bat` or `start.command` starts the bot right away, without opening the browser. Type `/panel`
+in Discord to open the dashboard from anywhere.
 
-#### Windows
+> ⚠️ **Never share your bot token, `config.json` or the `data` folder.** Anyone with the token controls your bot. Git
+> ignores these files, but GitHub's "upload files" page doesn't. If a token ever leaks, press **Reset Token** in
+> the Developer Portal right away.
 
-For 64-bit Windows 10 or 11 on an Intel or AMD processor.
+## Guides
 
-1. On [this project's GitHub page](https://github.com/Baran2497/PotatoBot-Go), press **Code → Download ZIP**.
-2. Right-click the ZIP → **Extract All**. Don't run anything from inside the ZIP.
-3. Open the extracted folder and double-click **`install.bat`**.
-   - If Windows says "Windows protected your PC", press **More info → Run anyway**.
-   - Say **Yes** when an installer asks for permission. You need a few GB of free space, and it can take
-     a while: it downloads Go, yt-dlp, deno, ffmpeg, cloudflared, a C compiler (MSYS2) and Discord's voice
-     library, then builds the bot.
-4. Wait for **Done!**
-
-#### macOS
-
-Download and extract the ZIP (**Code → Download ZIP**) or clone it. In Terminal:
-
-```sh
-git clone https://github.com/Baran2497/PotatoBot-Go.git
-cd PotatoBot-Go
-./install.command
-```
-
-It uses [Homebrew](https://brew.sh) to install Go, yt-dlp, deno, ffmpeg, Opus, pkg-config and cloudflared,
-downloads Discord's voice library, and builds the bot.
-
-#### Linux
-
-Install Go 1.27.5 or newer, a C compiler, `pkg-config`, the Opus development package
-(`libopus-dev` on Debian/Ubuntu), `ffmpeg`, a recent `yt-dlp`, `deno`, `curl`, `unzip`, and optionally
-`cloudflared`. Then, in the project folder:
-
-```sh
-go mod download
-sh "$(go list -m -f '{{.Dir}}' github.com/disgoorg/godave)/scripts/libdave_install.sh" v1.1.0
-cp config.example.json config.json
-```
-
-### 3. Add your token and owner ID
-
-Open `config.json` in a text editor (Windows: right-click → **Open with → Notepad**), replace the two
-placeholders as shown [above](#where-your-token-and-owner-id-go), and save.
-
-### 4. Start it
-
-| Windows | macOS | Linux |
-| --- | --- | --- |
-| double-click **`start.bat`** | double-click **`start.command`**, or run `./start.command` | `./start.command` |
-
-Type `/ping` in your server to check that it works. The bot is online as long as that window is open and the
-computer is awake. It restarts itself after a crash. Press **Ctrl+C** to stop it (on Windows, answer `Y` if
-it asks to terminate the batch job).
-
-## Commands
-
-Everything is a slash command: type `/` in Discord to see them all.
-
-**Everyone**
-
-| command | what it does |
+| | |
 | --- | --- |
-| `/level [user]`, `/rank view [user]` | rank card with level, XP and progress |
-| `/leaderboard` | the server's ranking |
-| `/play <song or link>` | play or queue a song |
-| `/pause` `/resume` `/skip` `/stop` `/leave` | control the music |
-| `/queue` `/nowplaying` `/shuffle` `/remove` `/volume` | manage the queue and volume |
-| `/panel` | your private link to the web music panel |
-| `/help` `/ping` | list the commands, check the bot is working |
+| [Using the bot](docs/using.md) | all commands, music, levels, the filter, and fixing problems |
+| [The dashboard](docs/dashboard.md) | logging in with `/panel` or Discord, who may do what, and how to change the website |
+| [All settings](docs/settings.md) | everything in `config.json` |
+| [Install it by hand](docs/install.md) | without the dashboard's help, and on Linux |
+| [Keep it running](docs/hosting.md) | on a server, with Docker, your own address, backup and updates |
+| **[Add a command or feature](docs/add-a-feature.md)** | with a small example to copy, and how to remove one |
+| **[Make it yours](docs/make-it-yours.md)** | name, colours and design, and using the project as a template |
+| [How it's built](docs/ARCHITECTURE.md) | for finding your way around the code |
 
-**Owner only** (the user in `OWNER_ID`)
+## Before you play music
 
-| command | what it does |
-| --- | --- |
-| `/rank change` `addlevels` `removelevels` `addxp` `removexp` `setxp` `reset` `xpmultiplier` | change one person's rank |
-| `/rank serverxp` `registerall` `giverandom` `resetall` | change the whole server's ranks |
-| `/lockdown on` / `off` | stop everyone except the owner and admins from typing, then restore the old permissions |
-| `/mod kick` `ban` `unban` `timeout` `untimeout` `purge` `slowmode` `lock` `unlock` `say` | moderation |
-| `/filter warnings` `clearwarnings` `block` `allow` | manage the swear filter |
-
-Everyone can see the owner commands in the `/` list, but they only work for the owner. To hide them:
-Server Settings → Integrations → your bot.
-
-## All settings
-
-These are all in `config.json`. Restart the bot after changing them.
-
-| key | meaning |
-| --- | --- |
-| `TOKEN` | bot token. The `DISCORD_TOKEN` environment variable overrides it |
-| `OWNER_ID` | your Discord user ID. The owner can use every command and isn't filtered |
-| `maximum_leaderboard` | how many people the leaderboard shows (at least 10) |
-| `embedcolor` | color of messages and rank cards |
-| `xp_cooldown_seconds` | minimum time between messages that earn XP |
-| `max_warnings` | swear warnings before the punishment |
-| `swear_punishment` | `kick`, `ban`, `timeout` or `none` |
-| `timeout_minutes` | how long a `timeout` punishment lasts |
-| `music_volume` | starting volume, 0-200 (100 = original audio) |
-| `panel_port` | the web panel's port |
-| `panel_bind` | `127.0.0.1` = this computer (and the tunnel) only, `0.0.0.0` = your network too |
-| `panel_tunnel` | `true` = make the panel reachable from the internet (see below) |
-| `panel_url` | your own public address for the panel, if you have one. Turns the tunnel off. The `PANEL_URL` environment variable overrides it |
-
-## Good to know
-
-- **Web panel:** with `panel_tunnel` on (the default), the bot opens a free Cloudflare tunnel, so the panel
-  has a public web address. Only a `/panel` link gets in; it works for 12 hours and lets whoever has it
-  control that server's music. Set `panel_tunnel` to `false` to keep the panel on your computer. The
-  address changes at every restart, so run `/panel` again then.
-- **Sound quality:** at 100% volume, YouTube's audio goes to Discord untouched. Other volumes re-encode
-  it, so for quieter music it's better to lower the bot's User Volume in Discord.
-- **Spotify:** the bot reads the song names from Spotify and plays the matching YouTube upload.
-- **Swear filter:** a flagged message is deleted and reposted with the words starred out, and its author
-  gets a warning. By default the third warning is a **kick**; change that with `swear_punishment`.
-- **Welcome messages:** if your server has a text channel called `member-log`, the bot greets new
-  members there.
-- **Your data** (ranks, settings, warnings) is in `data/`. Back it up, and don't share it.
-
-## Problems?
-
-| problem | fix |
-| --- | --- |
-| "No bot token" | put your token in `config.json` |
-| "Couldn't reach Discord" | check your internet; some networks and countries block Discord, and then the bot can't connect from there either |
-| "Login failed" | reset the token, or turn on the two intents from step 1 |
-| Windows: "didn't install correctly" | restart the PC, then run `install.bat` again |
-| Windows: antivirus blocks `potatobot.exe` | it was just built on your PC, so antivirus programs don't know it; allow it if you trust the code |
-| "Only the bot owner can use this command" | `OWNER_ID` must be **your** user ID, not the bot's; then restart |
-| Songs stop playing | YouTube changed something: run the installer again; it updates yt-dlp |
-| "I can't do that" on moderation commands | move the bot's role higher, and check its permissions |
-| "Music panel disabled" | another program uses that port: change `panel_port` |
+Playing music from YouTube, Spotify and similar sites through a bot **may break their terms of service**, and the
+rights to the songs belong to others. You run the bot, so you decide, and you're responsible. To be on the safe
+side, switch music off: **Settings → What the bot does** in the dashboard, or `"music": false` under `features` in
+`config.json`. Everything else works without it.
 
 ## Questions and requests
 
-For any questions or requests about PotatoBot, contact **`id9430`** on Discord, or
-[open an issue](https://github.com/Baran2497/PotatoBot-Go/issues). Never send anyone your bot token, not even
-when asking for help.
+Contact **`id9430`** on Discord, or [open an issue](https://github.com/Baran2497/PotatoBot-Go/issues). Never send
+anyone your bot token, not even when asking for help.
 
 Found a security problem? Please [report it privately](https://github.com/Baran2497/PotatoBot-Go/security/advisories/new).
 
-## Contributing
-
-Open an issue for bugs and ideas, or send a pull request. Don't post your `config.json`, `data/` folder or
-`/panel` links there. Every pull request is
-tested on Windows and Linux automatically. To run the checks yourself (macOS and Linux):
-
-```sh
-export PKG_CONFIG_PATH="$HOME/.local/lib/pkgconfig:$(brew --prefix 2>/dev/null)/lib/pkgconfig"
-gofmt -l .
-go vet -tags nolibopusfile .
-go test -race -tags nolibopusfile .
-```
-
-On Windows, run `scripts\windows-env.bat` in a Command Prompt first, and leave out `-race`.
-
-Always build with `-tags nolibopusfile`. Add `AUDIO_TEST=1` to the test command to stream real songs, or
-`NET_TEST=1` to check Spotify matching; both need internet.
-
-| file | what it does |
-| --- | --- |
-| `main.go` | starts the bot, handles Discord events |
-| `commands.go` | the slash command list and router, `/help`, music commands |
-| `ranking.go`, `levels.go`, `card.go` | XP, levels, leaderboard, rank card images |
-| `admin.go` | lockdown, moderation and filter commands |
-| `censor.go`, `filter.go`, `assets/badwords.txt` | the swear filter and its word list (contains slurs) |
-| `music.go`, `audio.go` | song lookup, queue, player, audio streaming |
-| `web.go`, `assets/panel.html` | the web panel |
-| `db.go`, `config.go` | storage and settings |
-| `install.*`, `start.*`, `scripts/` | installers and launchers |
+Want to help? See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Credits and license
 
-PotatoBot is made by **Baran2497** (**id9430** on Discord).
+PotatoBot is made by **Baran2497** (**id9430** on Discord). [MIT](LICENSE): do with it what you like, but keep the
+license file.
 
-[MIT](LICENSE). The Manrope font in `assets/fonts` is under the
-[SIL Open Font License](assets/fonts/OFL.txt). Built with [disgo](https://github.com/disgoorg/disgo).
+Built with [disgo](https://github.com/disgoorg/disgo) and [Leptos](https://leptos.dev). The licenses of everything
+else that's in here are in [THIRD_PARTY.md](THIRD_PARTY.md).
