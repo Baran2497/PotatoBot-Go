@@ -80,6 +80,9 @@ func (b *Moderation) setLock(g, ch snowflake.ID, r ModRequest) (readOnly bool, e
 		if !locked && !r.By.Owner {
 			return false, errors.New("That channel wasn't locked with `/mod lock`, so only the bot owner can unlock it.")
 		}
+		if keep && !r.By.Owner {
+			return false, errors.New("The server is on lockdown. End that first, or ask the bot owner.")
+		}
 		switch before {
 		case "allow":
 			allow = allow.Add(mayType)
@@ -107,13 +110,24 @@ func (b *Moderation) setLock(g, ch snowflake.ID, r ModRequest) (readOnly bool, e
 // forgetLock: someone opened a locked channel in Discord itself. If it's made
 // read-only there later, that isn't a lock moderators may undo.
 func (b *Moderation) forgetLock(e *events.GuildChannelUpdate) {
-	g, ch := e.GuildID, e.ChannelID
-	if _, locked := b.DB.Settings(uint64(g)).Locked[ch]; !locked {
-		return
+	if _, locked := b.DB.Settings(uint64(e.GuildID)).Locked[e.ChannelID]; locked {
+		b.forgetIfOpen(e.GuildID, e.Channel)
 	}
+}
+
+// forgetLocks is the same for what happened while the bot was off.
+func (b *Moderation) forgetLocks(e *events.GuildReady) {
+	for id := range b.DB.Settings(uint64(e.GuildID)).Locked {
+		if ch, ok := b.Client.Caches.Channel(id); ok {
+			b.forgetIfOpen(e.GuildID, ch)
+		}
+	}
+}
+
+func (b *Moderation) forgetIfOpen(g snowflake.ID, ch discord.GuildChannel) {
 	b.lockdownMu.Lock()
 	defer b.lockdownMu.Unlock()
-	if cur, _ := e.Channel.PermissionOverwrites().Role(g); !cur.Deny.Has(mayType) && !inLockdown(b.DB.Settings(uint64(g)), ch) {
-		b.remember(g, ch, nil)
+	if cur, _ := ch.PermissionOverwrites().Role(g); !cur.Deny.Has(mayType) && !inLockdown(b.DB.Settings(uint64(g)), ch.ID()) {
+		b.remember(g, ch.ID(), nil)
 	}
 }

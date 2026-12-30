@@ -57,7 +57,7 @@ func (b *Moderation) Feature() core.Feature {
 				core.Sub("say", "Make the bot say something"+core.OwnerTag, core.OptStr("message", "What to say", true), core.OptChannel("channel", "Where (default: this channel)")),
 			),
 		},
-		Events: []bot.EventListener{bot.NewListenerFunc(b.forgetLock)},
+		Events: []bot.EventListener{bot.NewListenerFunc(b.forgetLock), bot.NewListenerFunc(b.forgetLocks)},
 		Help: map[string][]string{
 			core.HelpMods: {
 				"`/lockdown on|off` — stop everyone typing anywhere",

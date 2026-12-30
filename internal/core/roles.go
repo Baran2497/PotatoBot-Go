@@ -23,7 +23,7 @@ import (
 const risky = discord.PermissionAdministrator | discord.PermissionManageChannels | discord.PermissionManageGuild |
 	discord.PermissionManageMessages | discord.PermissionManageNicknames | discord.PermissionManageRoles |
 	discord.PermissionManageWebhooks | discord.PermissionManageGuildExpressions | discord.PermissionManageEvents |
-	discord.PermissionManageThreads | discord.PermissionKickMembers | discord.PermissionBanMembers |
+	discord.PermissionManageThreads | discord.PermissionPinMessages | discord.PermissionBypassSlowmode | discord.PermissionKickMembers | discord.PermissionBanMembers |
 	discord.PermissionModerateMembers | discord.PermissionMentionEveryone | discord.PermissionViewAuditLog |
 	discord.PermissionMuteMembers | discord.PermissionDeafenMembers | discord.PermissionMoveMembers
 

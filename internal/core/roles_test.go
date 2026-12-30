@@ -51,7 +51,8 @@ func TestRolesThatCantBeGiven(t *testing.T) {
 		discord.PermissionManageMessages, discord.PermissionManageNicknames, discord.PermissionManageRoles, discord.PermissionManageWebhooks,
 		discord.PermissionManageGuildExpressions, discord.PermissionManageEvents, discord.PermissionManageThreads, discord.PermissionKickMembers,
 		discord.PermissionBanMembers, discord.PermissionModerateMembers, discord.PermissionMentionEveryone, discord.PermissionViewAuditLog,
-		discord.PermissionMuteMembers, discord.PermissionDeafenMembers, discord.PermissionMoveMembers} {
+		discord.PermissionMuteMembers, discord.PermissionDeafenMembers, discord.PermissionMoveMembers,
+		discord.PermissionPinMessages, discord.PermissionBypassSlowmode} {
 		cases[p.String()] = struct {
 			want   string
 			change func(*testing.T, *core.Bot)

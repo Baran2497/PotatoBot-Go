@@ -108,6 +108,20 @@ func TestUnlock(t *testing.T) {
 		s.set(0, mayType) // and makes it read-only another day
 		s.run(mona, "mod unlock", not, "closed")
 	})
+	t.Run("opened while the bot was off", func(t *testing.T) {
+		s := newServer(t)
+		ready := func() {
+			coretest.Emit(s.b, &events.GuildReady{GenericGuild: &events.GenericGuild{GenericEvent: events.NewGenericEvent(s.b.Client, 0, 0), GuildID: coretest.Guild}})
+		}
+		s.run(mona, "mod lock", "Locked", "closed")
+		ready() // still locked
+		s.run(mona, "mod unlock", "Unlocked", "open")
+		s.run(mona, "mod lock", "Locked", "closed")
+		coretest.AddChannel(t, s.b, coretest.Guild, coretest.Channel, "news", "") // without an event
+		ready()
+		s.set(0, mayType)
+		s.run(mona, "mod unlock", not, "closed")
+	})
 	t.Run("it didn't work", func(t *testing.T) {
 		s := newServer(t)
 		s.set(0, mayType)
@@ -137,7 +151,8 @@ func TestUnlock(t *testing.T) {
 		s = newServer(t) // a lock from before the lockdown is still one after it
 		s.run(mona, "mod lock", "Locked", "closed")
 		s.run(mona, "lockdown", "now on lockdown", "closed", "state", "on")
-		s.run(mona, "mod unlock", "Unlocked", "open")
+		s.run(mona, "mod unlock", "on lockdown", "closed")
+		s.run(boss, "mod unlock", "Unlocked", "open")
 		s.run(mona, "lockdown", "no longer", "closed", "state", "off")
 		s.run(mona, "mod unlock", "Unlocked", "open")
 	})

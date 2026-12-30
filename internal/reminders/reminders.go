@@ -344,7 +344,8 @@ func (b *Reminders) send(r reminder) bool {
 // reminder; nothing if they left the server.
 func (b *Reminders) rightsNow(ctx context.Context, r reminder) (discord.Permissions, error) {
 	ch, ok := b.Client.Caches.Channel(r.Channel)
-	if th, isThread := ch.(discord.GuildThread); ok && isThread {
+	th, isThread := ch.(discord.GuildThread)
+	if isThread {
 		if th.Type() == discord.ChannelTypeGuildPrivateThread {
 			return 0, nil // who is in it isn't known
 		}
@@ -359,5 +360,12 @@ func (b *Reminders) rightsNow(ctx context.Context, r reminder) (discord.Permissi
 	} else if err != nil {
 		return 0, err
 	}
-	return b.Client.Caches.MemberPermissionsInChannel(ch, *m), nil
+	rights := b.Client.Caches.MemberPermissionsInChannel(ch, *m)
+	if isThread { // has its own right for writing
+		rights = rights.Remove(discord.PermissionSendMessages)
+		if rights.Has(discord.PermissionSendMessagesInThreads) && !th.ThreadMetadata.Locked {
+			rights = rights.Add(discord.PermissionSendMessages)
+		}
+	}
+	return rights, nil
 }
