@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"sync"
@@ -292,7 +293,7 @@ func TestSaveKeepsALink(t *testing.T) {
 			t.Errorf("%s isn't in data/config.json", name)
 		}
 	}
-	if to, err := os.Readlink(configFile); err != nil || to != "data/config.json" {
+	if to, err := os.Readlink(configFile); err != nil || filepath.ToSlash(to) != "data/config.json" {
 		t.Errorf("the link is gone: %q %v", to, err)
 	}
 }
