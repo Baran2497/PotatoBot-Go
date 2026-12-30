@@ -152,6 +152,7 @@ func TestReminderInChannel(t *testing.T) {
 		"other server":     {channel: coretest.FarChannel},
 		"a thread":         {channel: thread, posted: true},
 		"a private thread": {channel: private},
+		"read-only now":    {channel: coretest.Channel, posted: true, change: func(b *core.Bot) { coretest.AddRole(b, coretest.Guild, "@everyone", 0, discord.PermissionViewChannel) }},
 	} {
 		t.Run(name, func(t *testing.T) {
 			b, calls := coretest.Discord(t)
@@ -180,6 +181,9 @@ func TestReminderInChannel(t *testing.T) {
 			got := strings.Join(calls(), "\n")
 			if posted := strings.Contains(got, fmt.Sprintf("POST /channels/%d/messages", c.channel)); posted != c.posted || rows(t, b) != 0 {
 				t.Errorf("posted: %v, left: %d\n%s", posted, rows(t, b), got)
+			}
+			if text := strings.Contains(got, "x.test"); c.posted && text != (name != "read-only now") {
+				t.Errorf("with the text: %v\n%s", text, got)
 			}
 			if c.posted && (!strings.Contains(got, fmt.Sprintf(`"users":["%d"]`, alice)) || strings.Contains(got, "turnip") || strings.Contains(got, "[x](") || strings.Contains(got, `"everyone"]`)) {
 				t.Errorf("message: %s", got)

@@ -207,7 +207,8 @@ bot stops giving it, and the dashboard says why.
 365 days. Only you see your reminders.
 
 - The bot sends you a private message. If you don't accept those, it posts in the channel where you made the reminder
-  and pings only you, but only if you can still see that channel. **Others can read it there.**
+  and pings only you, but only if you can still see that channel. **Others can read it there.** If
+  you can't write in that channel, it only says that it's time.
 - They survive a restart. If the bot was off at that time, you get the reminder when it's back.
 - You can have 10 at a time.
 

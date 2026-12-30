@@ -313,11 +313,11 @@ func (b *Reminders) send(r reminder) bool {
 	if _, ok := b.Client.Caches.Guild(r.Guild); !ok { // not loaded yet, or the bot was removed from it
 		return r.tries >= maxWait
 	}
-	sees, err := b.sees(ctx, r)
+	rights, err := b.rightsNow(ctx, r)
 	if err != nil {
 		return false
 	}
-	if !sees {
+	if !rights.Has(discord.PermissionViewChannel) {
 		log.Print("A reminder couldn't be delivered: no private messages, and they can't see the channel anymore.")
 		return true
 	}
@@ -328,7 +328,11 @@ func (b *Reminders) send(r reminder) bool {
 			text = strings.ReplaceAll(censored, `\*`, "*")
 		}
 	}
-	if err = post(r.Channel, fmt.Sprintf("⏰ <@%d>, your reminder: %s", r.User, core.Clean(text, maxText)), r.User); err != nil && !refused(err) {
+	message := fmt.Sprintf("⏰ <@%d>, your reminder: %s", r.User, core.Clean(text, maxText))
+	if !rights.Has(discord.PermissionSendMessages) { // locked, read-only, or they're timed out: then the bot doesn't write for them
+		message = fmt.Sprintf("⏰ <@%d>, it's time for your reminder. You can't write here, so I left out the text.", r.User)
+	}
+	if err = post(r.Channel, message, r.User); err != nil && !refused(err) {
 		return false
 	} else if err != nil {
 		log.Printf("A reminder couldn't be delivered: %v", err)
@@ -336,24 +340,24 @@ func (b *Reminders) send(r reminder) bool {
 	return true
 }
 
-// sees: is the person still in the server, and may they see the channel where they
-// asked for the reminder?
-func (b *Reminders) sees(ctx context.Context, r reminder) (bool, error) {
+// rightsNow is what the person may do in the channel where they asked for the
+// reminder; nothing if they left the server.
+func (b *Reminders) rightsNow(ctx context.Context, r reminder) (discord.Permissions, error) {
 	ch, ok := b.Client.Caches.Channel(r.Channel)
 	if th, isThread := ch.(discord.GuildThread); ok && isThread {
 		if th.Type() == discord.ChannelTypeGuildPrivateThread {
-			return false, nil // who is in it isn't known
+			return 0, nil // who is in it isn't known
 		}
 		ch, ok = b.Client.Caches.Channel(*th.ParentID())
 	}
 	if !ok || ch.GuildID() != r.Guild {
-		return false, nil
+		return 0, nil
 	}
 	m, err := b.Client.Rest.GetMember(r.Guild, r.User, rest.WithCtx(ctx)) // with the roles they have now
 	if refused(err) {
-		return false, nil
+		return 0, nil
 	} else if err != nil {
-		return false, err
+		return 0, err
 	}
-	return b.Client.Caches.MemberPermissionsInChannel(ch, *m).Has(discord.PermissionViewChannel), nil
+	return b.Client.Caches.MemberPermissionsInChannel(ch, *m), nil
 }
