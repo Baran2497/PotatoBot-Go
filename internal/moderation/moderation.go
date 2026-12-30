@@ -112,21 +112,14 @@ func onlyChanged(channels map[string]storage.SavedChannel, writes map[string]int
 	return kept
 }
 
-type lockable struct {
-	discord.GuildChannel
-	id   snowflake.ID
-	name string
-	ows  discord.PermissionOverwrites
-}
-
 // text-like channels (text, news, forum, voice/stage chat)
-func (b *Moderation) lockableChannels(guild snowflake.ID) []lockable {
-	var out []lockable
+func (b *Moderation) lockableChannels(guild snowflake.ID) []discord.GuildChannel {
+	var out []discord.GuildChannel
 	for ch := range b.Client.Caches.ChannelsForGuild(guild) {
 		switch ch.Type() {
 		case discord.ChannelTypeGuildText, discord.ChannelTypeGuildNews, discord.ChannelTypeGuildForum,
 			discord.ChannelTypeGuildVoice, discord.ChannelTypeGuildStageVoice:
-			out = append(out, lockable{ch, ch.ID(), ch.Name(), ch.PermissionOverwrites()})
+			out = append(out, ch)
 		}
 	}
 	return out
@@ -219,14 +212,14 @@ func (b *Moderation) startLockdown(g snowflake.ID, by core.Actor) (failed []stri
 		b.DB.UpdateSettings(uint64(g), func(s *storage.GuildSettings) { s.Lockdown = &l })
 	}
 	// a moderator keeps typing where they can now, but doesn't get into read-only channels
-	keeps := func(u snowflake.ID, ch lockable) bool {
+	keeps := func(u snowflake.ID, ch discord.GuildChannel) bool {
 		return by.Owner || u != by.User.ID || b.Client.Caches.MemberPermissionsInChannel(ch, by.Member).Has(discord.PermissionSendMessages)
 	}
 	before := storage.Lockdown{RolePerms: permStr(role.Permissions), Channels: map[string]storage.SavedChannel{}}
 	channels := b.lockableChannels(g)
 	for _, ch := range channels {
 		sc := storage.SavedChannel{Members: map[string]*storage.SavedOverwrite{}}
-		if cur, ok := ch.ows.Role(everyone); ok {
+		if cur, ok := ch.PermissionOverwrites().Role(everyone); ok {
 			sc.Everyone = &storage.SavedOverwrite{Allow: permStr(cur.Allow), Deny: permStr(cur.Deny), Type: 0}
 		}
 		for _, u := range exempt {
@@ -234,11 +227,11 @@ func (b *Moderation) startLockdown(g snowflake.ID, by core.Actor) (failed []stri
 				continue
 			}
 			sc.Members[u.String()] = nil
-			if mo, ok := ch.ows.Member(u); ok {
+			if mo, ok := ch.PermissionOverwrites().Member(u); ok {
 				sc.Members[u.String()] = &storage.SavedOverwrite{Allow: permStr(mo.Allow), Deny: permStr(mo.Deny), Type: 1}
 			}
 		}
-		before.Channels[ch.id.String()] = sc
+		before.Channels[ch.ID().String()] = sc
 	}
 	save(before) // everything first, so "off" can always restore even if something fails halfway
 
@@ -249,11 +242,11 @@ func (b *Moderation) startLockdown(g snowflake.ID, by core.Actor) (failed []stri
 	}
 	writes := map[string]int{} // successful changes per channel
 	for _, ch := range channels {
-		cur, _ := ch.ows.Role(everyone)
+		cur, _ := ch.PermissionOverwrites().Role(everyone)
 		ok := true
 		set := func(id snowflake.ID, member bool, allow, deny discord.Permissions) {
-			if b.setOverwrite(ch.id, id, member, allow, deny, by.Why("Server lockdown")) == nil {
-				writes[ch.id.String()]++
+			if b.setOverwrite(ch.ID(), id, member, allow, deny, by.Why("Server lockdown")) == nil {
+				writes[ch.ID().String()]++
 			} else {
 				ok = false
 			}
@@ -262,12 +255,12 @@ func (b *Moderation) startLockdown(g snowflake.ID, by core.Actor) (failed []stri
 			if !keeps(u, ch) {
 				continue
 			}
-			mo, _ := ch.ows.Member(u)
+			mo, _ := ch.PermissionOverwrites().Member(u)
 			set(u, true, mo.Allow.Add(discord.PermissionSendMessages), mo.Deny.Remove(discord.PermissionSendMessages))
 		}
 		set(everyone, false, cur.Allow.Remove(lockPerms), cur.Deny.Add(lockPerms))
 		if !ok {
-			failed = append(failed, ch.name)
+			failed = append(failed, ch.Name())
 		}
 	}
 	save(storage.Lockdown{RolePerms: before.RolePerms, Channels: onlyChanged(before.Channels, writes)})
