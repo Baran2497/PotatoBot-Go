@@ -116,6 +116,7 @@ func main() {
 	b.Client = client
 	connecting.Store(false)
 	go dashboard.Presence.Run(ctx)
+	go db.KeepBackups(ctx, "data/backups")
 
 	log.Printf("%s Starting %s...", cfg.Brand.Emoji, cfg.Brand.Name)
 	if err := client.OpenGateway(ctx); err != nil {
